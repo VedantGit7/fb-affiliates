@@ -12,7 +12,7 @@ import { DEFAULT_BRAND_ID } from '@fb/db';
 import { signEventsRequest } from '@fb/platforms';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { cleanup, createTestUser, prisma, trackUser } from '../helpers/db';
-import { API_URL, BASE_URL, TRACKER_URL, uniqueEmail } from '../helpers/env';
+import { API_URL, BASE_URL, TRACKER_URL, testIp, uniqueEmail } from '../helpers/env';
 import { linkFromEmail, waitForEmail } from '../helpers/mailpit';
 import { secretFromOtpauthUri, totp } from '../helpers/totp';
 
@@ -51,6 +51,8 @@ const patch = (context: BrowserContext, path: string, data: unknown) =>
   context.request.patch(`${BASE_URL}${path}`, { data, headers: { origin: BASE_URL } });
 async function signInStaff(context: BrowserContext) {
   const s = await createTestUser({ role: 'ADMIN', prefix: 'adve2e' });
+  // Its own visitor address: sign-in limits are per address
+  await context.setExtraHTTPHeaders({ 'x-forwarded-for': testIp() });
   await post(context, '/api/auth/sign-in/email', { email: s.email, password: s.password });
   const on = await (await post(context, '/api/auth/two-factor/enable', { password: s.password })).json();
   await post(context, '/api/auth/two-factor/verify-totp', { code: totp(secretFromOtpauthUri(on.totpURI)) });
@@ -181,6 +183,8 @@ test('offers in the portal, partner requests, advertiser logins, invoices and si
 
   // The partner, in Spanish: the Offers page, a request with an answer missing, then sent
   const pc = await browser.newContext({ viewport: TABLET });
+  // Its own visitor address: sign-in limits are per address
+  await pc.setExtraHTTPHeaders({ 'x-forwarded-for': testIp() });
   await post(pc, '/api/auth/sign-in/email', { email: partner.email, password: partner.password });
   const pp = await pc.newPage();
   await pp.goto(`${BASE_URL}/affiliate`);
@@ -308,6 +312,8 @@ test('offers in the portal, partner requests, advertiser logins, invoices and si
   await ap.getByLabel('New password').fill(password);
   await ap.getByRole('button', { name: 'Set password' }).click();
   await expect(ap.getByText('Password updated').last()).toBeVisible();
+  // Its own visitor address: sign-in limits are per address
+  await ac.setExtraHTTPHeaders({ 'x-forwarded-for': testIp() });
   await post(ac, '/api/auth/sign-in/email', { email: advEmail, password });
   await ap.goto(`${BASE_URL}/advertiser`);
   await expect(ap.getByTestId('advertiser-name')).toHaveText(`Adv ${run}`);

@@ -11,7 +11,7 @@ import { DEFAULT_BRAND_ID } from '@fb/db';
 import { signEventsRequest } from '@fb/platforms';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { cleanup, createTestUser, prisma } from '../helpers/db';
-import { API_URL, BASE_URL, TRACKER_URL } from '../helpers/env';
+import { API_URL, BASE_URL, TRACKER_URL, testIp } from '../helpers/env';
 import { secretFromOtpauthUri, totp } from '../helpers/totp';
 
 const run = randomUUID().slice(0, 6);
@@ -44,6 +44,8 @@ const post = (context: BrowserContext, path: string, data: unknown) =>
   context.request.post(`${BASE_URL}${path}`, { data, headers: { origin: BASE_URL } });
 async function signInStaff(context: BrowserContext) {
   const s = await createTestUser({ role: 'ADMIN', prefix: 'nete2e' });
+  // Its own visitor address: sign-in limits are per address
+  await context.setExtraHTTPHeaders({ 'x-forwarded-for': testIp() });
   await post(context, '/api/auth/sign-in/email', { email: s.email, password: s.password });
   const on = await (await post(context, '/api/auth/two-factor/enable', { password: s.password })).json();
   await post(context, '/api/auth/two-factor/verify-totp', { code: totp(secretFromOtpauthUri(on.totpURI)) });
@@ -219,6 +221,8 @@ test('staff set up an advertiser and an offer; results show the margin; the part
 
   // The partner, in Spanish: their own payout, never the advertiser's amount
   const pc = await browser.newContext({ viewport: TABLET });
+  // Its own visitor address: sign-in limits are per address
+  await pc.setExtraHTTPHeaders({ 'x-forwarded-for': testIp() });
   await post(pc, '/api/auth/sign-in/email', { email: partner.email, password: partner.password });
   const pp = await pc.newPage();
   for (const path of ['/affiliate', '/affiliate/earnings', '/affiliate/traders']) {

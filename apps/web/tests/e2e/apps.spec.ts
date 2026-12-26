@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { DEFAULT_BRAND_ID } from '@fb/db';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { cleanup, createTestUser, prisma } from '../helpers/db';
-import { BASE_URL } from '../helpers/env';
+import { BASE_URL, testIp } from '../helpers/env';
 import { secretFromOtpauthUri, totp } from '../helpers/totp';
 
 const brandId = DEFAULT_BRAND_ID;
@@ -46,8 +46,11 @@ async function shot(page: Page, name: string) {
   }
   await page.setViewportSize(TABLET);
 }
+// This spec's own visitor address, on its calls only: sign-in limits are per address, and a header
+// on the whole page would also go to the outside scripts this spec watches
+const IP = testIp();
 const post = (context: BrowserContext, path: string, data: unknown) =>
-  context.request.post(`${BASE_URL}${path}`, { data, headers: { origin: BASE_URL } });
+  context.request.post(`${BASE_URL}${path}`, { data, headers: { origin: BASE_URL, 'x-forwarded-for': IP } });
 async function signInStaff(context: BrowserContext) {
   const s = await createTestUser({ role: 'ADMIN', prefix: 'appse2e' });
   staffIds.push(s.user.id);

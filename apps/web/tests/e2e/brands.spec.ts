@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { DEFAULT_BRAND_ID } from '@fb/db';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { cleanup, createTestUser, prisma } from '../helpers/db';
-import { BASE_URL } from '../helpers/env';
+import { BASE_URL, testIp } from '../helpers/env';
 import { secretFromOtpauthUri, totp } from '../helpers/totp';
 
 const run = randomUUID().slice(0, 6);
@@ -45,6 +45,8 @@ const patch = (context: BrowserContext, path: string, data: unknown) =>
   context.request.patch(`${BASE_URL}${path}`, { data, headers: { origin: BASE_URL } });
 async function signInStaff(context: BrowserContext) {
   const s = await createTestUser({ role: 'ADMIN', prefix: 'brandse2e' });
+  // Its own visitor address: sign-in limits are per address
+  await context.setExtraHTTPHeaders({ 'x-forwarded-for': testIp() });
   await post(context, '/api/auth/sign-in/email', { email: s.email, password: s.password });
   const on = await (await post(context, '/api/auth/two-factor/enable', { password: s.password })).json();
   await post(context, '/api/auth/two-factor/verify-totp', { code: totp(secretFromOtpauthUri(on.totpURI)) });
@@ -90,6 +92,8 @@ test('one brand: the back office and the portal look as before', async ({ browse
   await shot(sp, 'one-brand-admin');
 
   const pc = await browser.newContext({ viewport: TABLET });
+  // Its own visitor address: sign-in limits are per address
+  await pc.setExtraHTTPHeaders({ 'x-forwarded-for': testIp() });
   await post(pc, '/api/auth/sign-in/email', { email: partner.email, password: partner.password });
   const pp = await pc.newPage();
   await pp.goto('/affiliate');
@@ -149,6 +153,8 @@ test('staff make a second brand, switch to it and build its units; a partner joi
 
   // The partner, in Spanish, sees the switch and applies to the second brand
   const pc = await browser.newContext({ viewport: TABLET });
+  // Its own visitor address: sign-in limits are per address
+  await pc.setExtraHTTPHeaders({ 'x-forwarded-for': testIp() });
   await post(pc, '/api/auth/sign-in/email', { email: partner.email, password: partner.password });
   const pp = await pc.newPage();
   await pp.goto('/affiliate');

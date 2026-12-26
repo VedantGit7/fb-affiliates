@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { DEFAULT_BRAND_ID } from '@fb/db';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { cleanup, createTestUser, prisma } from '../helpers/db';
-import { BASE_URL } from '../helpers/env';
+import { BASE_URL, testIp } from '../helpers/env';
 import { keepLearned, seedDecidedSales } from '../helpers/learned';
 import { secretFromOtpauthUri, totp } from '../helpers/totp';
 
@@ -42,6 +42,8 @@ const post = (context: BrowserContext, path: string, data: unknown) =>
   context.request.post(`${BASE_URL}${path}`, { data, headers: { origin: BASE_URL } });
 async function signInStaff(context: BrowserContext) {
   const s = await createTestUser({ role: 'ADMIN', prefix: 'lfe2e' });
+  // Its own visitor address: sign-in limits are per address
+  await context.setExtraHTTPHeaders({ 'x-forwarded-for': testIp() });
   await post(context, '/api/auth/sign-in/email', { email: s.email, password: s.password });
   const on = await (await post(context, '/api/auth/two-factor/enable', { password: s.password })).json();
   await post(context, '/api/auth/two-factor/verify-totp', { code: totp(secretFromOtpauthUri(on.totpURI)) });

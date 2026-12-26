@@ -426,7 +426,6 @@ For items 1.27–1.30 and 1.33–1.35 no final answer is needed before we build:
 | 6.43 | **`apps/web/scripts/ops/money.ts`:** `fingerprint` prints the counts and sums of the money tables per brand; `check [file]` compares with it first, then runs every money check (exits 1 on any difference). Used after a restore (RUNBOOK part 4). `packages/shared/src/deploy-doc.test.ts` fails when the code reads a setting DEPLOY.md does not name. | 5.4 |
 | 6.44 | **The web image is built without addresses** (`NEXT_PUBLIC_*` empty): the back office reads the tracker's and the Events API's addresses when it runs (`TRACKER_URL`, `API_URL`; Program Settings asks the server for the tracker's). One image serves staging and production. | 5.8 |
 | 6.45 | **The System health incident test failed once while the web app ran next to it** (`packages/ops/tests/health.test.ts`, "opens an incident once"); it passes alone and in the full run without the app. Watch for it. | 5.8 |
-| 6.46 | **A stats test failed once on GitHub's CI** (`packages/stats/tests/stats.test.ts`, "moves the sign-up to the new partner after a reassignment": the old partner still had the sign-up for March). It passes here, in UTC too, and on a fresh database after the ingest, ops and mail tests as in CI. If it fails again, look at the refresh's "as of" moment and the reassignment's commit order. | 5.8 |
 
 ---
 
@@ -436,6 +435,7 @@ Items listed as open by an earlier step that a later step resolved.
 
 | Item | Closed by |
 |---|---|
+| A stats test failed on GitHub's CI and not here (was 6.46): the test took "the first trader" of two without an order, and Postgres returned the other one there. It now takes the earliest sign-up | 5.8 (2026-12-27) |
 | Tracking domain and hosting decided (was 1.5): the portal and back office at `affiliates.fundedbeyond.com`, tracking links at `go.fundedbeyond.com`, the Events API at `affiliates-api.fundedbeyond.com` (staging: `-staging` after the first word), on Funded Beyond's own server with Coolify and Cloudflare (RUNBOOK part 8 A). Partners' own domains still need 3.18 | 5.8 (2026-12-26) |
 | The step 5.4 test stacks (Docker projects `fb-affiliates-bk` and `fb-affiliates-bk2`, the volumes `fb-affiliates-bk-away`, `fb-affiliates-bk-restore-1` and `fb-affiliates-bk-restore-files`, about 12 GB) were removed at Funded Beyond's request; `scripts/load/fill.sql` and RUNBOOK part 4 build them again (was 6.41) | 5.4 (2026-12-25) |
 | The documents volume was not backed up: the `backup` service archives the documents and the creatives with every nightly full copy, and the restore puts them back (RUNBOOK part 4) (was 3.7) | 5.4 (2026-12-25) |

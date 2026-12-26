@@ -236,7 +236,11 @@ describe('refresh', () => {
   });
 
   it('moves the sign-up to the new partner after a reassignment, without the old campaign', async () => {
-    const trader = await prisma.trader.findFirstOrThrow({ where: { platform: source } });
+    // Partner A's trader (1 March), not the sub-partner's (6 March): without an order, Postgres may return either
+    const trader = await prisma.trader.findFirstOrThrow({
+      where: { platform: source },
+      orderBy: { signedUpAt: 'asc' },
+    });
     expect(
       (await reassignTrader(prisma, { traderId: trader.id, toAffiliateId: b.id, reason: 'Test', staffId }))
         .ok,
