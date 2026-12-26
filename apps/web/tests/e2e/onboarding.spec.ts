@@ -76,7 +76,7 @@ test('from the sign-up form to a verified identity', async ({ browser }) => {
     .selectOption('optional');
   await shot(s, '01-staff-signup-fields');
   await s.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(s.getByText('Application form saved')).toBeVisible();
+  await expect(s.getByText('Application form saved').last()).toBeVisible();
 
   // Sumsub on the simulator: add, test, switch on
   await s.getByRole('tab', { name: 'Identity checks' }).click();

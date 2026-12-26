@@ -157,7 +157,7 @@ test('staff route leads by rules; a turned-down lead moves on; reports agree', a
   await ed.scrollIntoViewIfNeeded();
   await shot(sp, 'editor');
   await ed.getByTestId('save-distribution').click();
-  await expect(sp.getByText('Distribution saved')).toBeVisible();
+  await expect(sp.getByText('Distribution saved').last()).toBeVisible();
   const dist = card.getByTestId('distribution').filter({ hasText: `Spain brokers ${run}` });
   await expect(dist.getByTestId('distribution-rules')).toContainText(`Broker one offer ${run}`);
   await expect(dist.getByTestId('distribution-rules')).toContainText('Today 0 of 50');
@@ -184,7 +184,7 @@ test('staff route leads by rules; a turned-down lead moves on; reports agree', a
   await oc.getByLabel('Who gets this offer’s leads').click();
   await sp.getByRole('option', { name: new RegExp(`Spain brokers ${run}`) }).click();
   await oc.getByTestId('save-offer-leads').click();
-  await expect(sp.getByText('Lead settings of the offer saved')).toBeVisible();
+  await expect(sp.getByText('Lead settings of the offer saved').last()).toBeVisible();
   await oc.getByTestId('offer-lead-distribution').scrollIntoViewIfNeeded();
   await shot(sp, 'offer');
 

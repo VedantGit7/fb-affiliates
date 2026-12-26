@@ -172,7 +172,7 @@ test('offers in the portal, partner requests, advertiser logins, invoices and si
   await sp.getByLabel('Question 1', { exact: true }).fill('Where will you promote it?');
   await sp.getByLabel('Key').fill('where');
   await sp.getByTestId('save-marketplace').click();
-  await expect(sp.getByText('Marketplace saved')).toBeVisible();
+  await expect(sp.getByText('Marketplace saved').last()).toBeVisible();
   // The card shows what was saved
   await expect(sp.getByLabel('How partners join')).toContainText('Partners ask and staff decide');
   await expect(sp.getByLabel('Title (English)')).toHaveValue(`Prop challenge ${run}`);
@@ -274,7 +274,7 @@ test('offers in the portal, partner requests, advertiser logins, invoices and si
     new RegExp(`^${PREFIX}-${new Date().getUTCFullYear()}-0001$`),
   );
   await sp.getByTestId('save-advertiser-settings').click();
-  await expect(sp.getByText('Advertiser settings saved')).toBeVisible();
+  await expect(sp.getByText('Advertiser settings saved').last()).toBeVisible();
   await sp.getByText('Advertiser accounts and invoices').scrollIntoViewIfNeeded();
   await shot(sp, 'advertiser-settings');
 
@@ -284,7 +284,7 @@ test('offers in the portal, partner requests, advertiser logins, invoices and si
   await sp.getByLabel('Billing email').fill('billing@adv.example');
   await sp.getByLabel('Tax ID / VAT number').fill('ESB12345678');
   await sp.getByTestId('save-advertiser').click();
-  await expect(sp.getByText('Advertiser saved')).toBeVisible();
+  await expect(sp.getByText('Advertiser saved').last()).toBeVisible();
   const t0 = new Date();
   await sp.getByTestId('add-login').click();
   await sp.getByRole('dialog').getByLabel('Name').fill('Ada Advertiser');
@@ -307,7 +307,7 @@ test('offers in the portal, partner requests, advertiser logins, invoices and si
   const password = `Adv-${randomUUID()}`;
   await ap.getByLabel('New password').fill(password);
   await ap.getByRole('button', { name: 'Set password' }).click();
-  await expect(ap.getByText('Password updated')).toBeVisible();
+  await expect(ap.getByText('Password updated').last()).toBeVisible();
   await post(ac, '/api/auth/sign-in/email', { email: advEmail, password });
   await ap.goto(`${BASE_URL}/advertiser`);
   await expect(ap.getByTestId('advertiser-name')).toHaveText(`Adv ${run}`);

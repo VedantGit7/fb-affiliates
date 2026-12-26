@@ -85,7 +85,8 @@ test('staff make CPC and formula plans, and a plan change is approved by a secon
   await expect(dialog.getByTestId('tiers')).toHaveCount(0);
   await shot(page, 'staff-cpc-plan');
   await dialog.getByRole('button', { name: 'Create plan' }).click();
-  await expect(page.getByText('Plan created')).toBeVisible();
+  // The last message: an earlier one may still be showing
+  await expect(page.getByText('Plan created').last()).toBeVisible();
   await expect(page.getByText('$0.02 per unique click (up to 500/day)')).toBeVisible();
 
   // A formula plan, worked out each month
@@ -100,7 +101,8 @@ test('staff make CPC and formula plans, and a plan change is approved by a secon
   await dialog.getByLabel('Formula', { exact: true }).fill('10% * revenueCents + 100 * firstPurchases');
   await shot(page, 'staff-formula-plan');
   await dialog.getByRole('button', { name: 'Create plan' }).click();
-  await expect(page.getByText('Plan created')).toBeVisible();
+  // The last message: an earlier one may still be showing
+  await expect(page.getByText('Plan created').last()).toBeVisible();
   await expect(page.getByText('Monthly formula: 10% * revenueCents + 100 * firstPurchases')).toBeVisible();
   await shot(page, 'staff-plans');
 

@@ -110,7 +110,7 @@ test('staff set up an advertiser and an offer; results show the margin; the part
   await expect(sp.getByTestId('contact-row')).toContainText('Ana Ruiz');
   await sp.getByLabel('Results a month').fill('500');
   await sp.getByTestId('save-advertiser').click();
-  await expect(sp.getByText('Advertiser saved')).toBeVisible();
+  await expect(sp.getByText('Advertiser saved').last()).toBeVisible();
   await sp.getByTestId('add-connection').click();
   const secret = (await sp.getByTestId('signing-secret').textContent())?.trim() as string;
   expect(secret).toMatch(/^fbsk_/);
@@ -146,7 +146,7 @@ test('staff set up an advertiser and an offer; results show the margin; the part
   await sp.getByLabel('Offer status').click();
   await sp.getByRole('option', { name: 'Active' }).click();
   await sp.getByTestId('save-offer').click();
-  await expect(sp.getByText('Offer saved')).toBeVisible();
+  await expect(sp.getByText('Offer saved').last()).toBeVisible();
 
   await sp.getByTestId('add-goal').click();
   await sp.getByRole('dialog').getByLabel('Name').fill('First deposit');
@@ -165,7 +165,7 @@ test('staff set up an advertiser and an offer; results show the margin; the part
   await sp.getByLabel('How partners join').click();
   await sp.getByRole('option', { name: 'Every partner may promote it, no request' }).click();
   await sp.getByTestId('save-marketplace').click();
-  await expect(sp.getByText('Marketplace saved')).toBeVisible();
+  await expect(sp.getByText('Marketplace saved').last()).toBeVisible();
 
   // A visitor comes by the partner's offer link; the advertiser reports a first deposit
   const visit = await fetch(`${TRACKER_URL}/o/${ids.offer}/${partner.affiliate?.referralCode}`, {

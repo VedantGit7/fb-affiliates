@@ -140,7 +140,7 @@ test('staff see where they may work from, and upload a creative over 10 MB', asy
     .setInputFiles({ name: 'big-banner.png', mimeType: 'image/png', buffer: bytes });
   await shot(page, 'creative-big');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Creative added')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Creative added').last()).toBeVisible({ timeout: 30_000 });
   const saved = await prisma.creative.findFirstOrThrow({ where: { name: `Sec e2e ${run} big banner` } });
   expect(saved.fileSize).toBe(bytes.length);
   await context.close();

@@ -194,7 +194,7 @@ test('website analytics: staff switch it on, pages report themselves through our
   await staff.getByLabel('Server address').fill(`${SIM_URL}/analytics`);
   await staff.getByLabel('Send page views').click();
   await staff.getByRole('button', { name: 'Save' }).click();
-  await expect(staff.getByText('Page views are being sent')).toBeVisible();
+  await expect(staff.getByText('Page views are being sent').last()).toBeVisible();
   await staff.getByRole('button', { name: 'Send a test' }).click();
   await expect(staff.getByText(/Plausible took the page view/)).toBeVisible();
   await shot(staff, '10-website-analytics');

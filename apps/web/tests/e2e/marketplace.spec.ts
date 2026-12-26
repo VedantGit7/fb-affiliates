@@ -123,7 +123,7 @@ test('staff publish the marketplace; visitors see only what is published; partne
   await sp.getByLabel('Published: anyone can see it').click();
   await shot(sp, 'settings');
   await sp.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(sp.getByText('Marketplace saved')).toBeVisible();
+  await expect(sp.getByText('Marketplace saved').last()).toBeVisible();
 
   // Two listings: the public offer, and a private one that stays hidden
   const list = async (target: string, title: string, es: string, photo: boolean) => {
@@ -141,7 +141,8 @@ test('staff publish the marketplace; visitors see only what is published; partne
     await d.getByLabel('Published', { exact: true }).click();
     if (photo) await shot(sp, 'editor');
     await d.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(sp.getByText('Listing saved')).toBeVisible();
+    // The last message: an earlier one may still be showing
+    await expect(sp.getByText('Listing saved').last()).toBeVisible();
   };
   await list('Funded 50K', `Funded 50K challenge ${run}`, `Desafío Funded 50K ${run}`, true);
   await list('Insiders', `Insiders ${run}`, `Insiders ${run}`, false);

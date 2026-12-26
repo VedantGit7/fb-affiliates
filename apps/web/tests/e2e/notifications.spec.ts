@@ -117,7 +117,7 @@ test('partner: the bell, opening a notification, and notification choices', asyn
   await card.getByLabel('Language of my emails').click();
   await page.getByRole('option', { name: 'Español' }).click();
   await card.getByRole('button', { name: 'Save notification choices' }).click();
-  await expect(page.getByText('Notification choices saved')).toBeVisible();
+  await expect(page.getByText('Notification choices saved').last()).toBeVisible();
   const saved = await prisma.user.findUniqueOrThrow({ where: { id: p.user.id } });
   expect(saved.locale).toBe('es');
   expect((saved.notificationSettings as { inApp: Record<string, boolean> }).inApp.new_trader).toBe(false);
@@ -167,7 +167,7 @@ test('staff: webhooks, the email wording editor, and their own notifications', a
   await expect(editor.getByText('Subject: Enviamos $1,250.00 para você')).toBeVisible();
   await shot(page, '06-staff-email-wording');
   await editor.getByRole('button', { name: 'Save Português wording' }).click();
-  await expect(page.getByText('Wording saved')).toBeVisible();
+  await expect(page.getByText('Wording saved').last()).toBeVisible();
   await editor.getByRole('button', { name: 'Reset to default' }).click({ trial: true });
   await page.keyboard.press('Escape');
 

@@ -426,6 +426,7 @@ For items 1.27–1.30 and 1.33–1.35 no final answer is needed before we build:
 | 6.43 | **`apps/web/scripts/ops/money.ts`:** `fingerprint` prints the counts and sums of the money tables per brand; `check [file]` compares with it first, then runs every money check (exits 1 on any difference). Used after a restore (RUNBOOK part 4). `packages/shared/src/deploy-doc.test.ts` fails when the code reads a setting DEPLOY.md does not name. | 5.4 |
 | 6.44 | **The web image is built without addresses** (`NEXT_PUBLIC_*` empty): the back office reads the tracker's and the Events API's addresses when it runs (`TRACKER_URL`, `API_URL`; Program Settings asks the server for the tracker's). One image serves staging and production. | 5.8 |
 | 6.45 | **The System health incident test failed once while the web app ran next to it** (`packages/ops/tests/health.test.ts`, "opens an incident once"); it passes alone and in the full run without the app. Watch for it. | 5.8 |
+| 6.46 | **A stats test failed once on GitHub's CI** (`packages/stats/tests/stats.test.ts`, "moves the sign-up to the new partner after a reassignment": the old partner still had the sign-up for March). It passes here, in UTC too, and on a fresh database after the ingest, ops and mail tests as in CI. If it fails again, look at the refresh's "as of" moment and the reassignment's commit order. | 5.8 |
 
 ---
 

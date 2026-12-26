@@ -219,7 +219,7 @@ test('staff set a split, place partners in the binary tree and make a binary pla
   await page.goto(`${BASE_URL}/admin/partners?tab=queue`);
   await page.getByLabel('Binary tree for new subs').click();
   await page.getByRole('option', { name: 'Bottom of the smaller leg' }).click();
-  await expect(page.getByText('Binary placement saved')).toBeVisible();
+  await expect(page.getByText('Binary placement saved').last()).toBeVisible();
   await shot(page, 'staff-partner-settings-binary');
   expect((await prisma.brand.findUniqueOrThrow({ where: { id: DEFAULT_BRAND_ID } })).binaryPlacement).toBe(
     'WEAKER',

@@ -183,7 +183,7 @@ test('partner: a team member limited to one campaign, and passkeys', async ({ br
   await m.page.goto('/account/security');
   await m.page.getByLabel('Name (optional)').fill('Walk laptop');
   await m.page.getByRole('button', { name: 'Add a passkey' }).click();
-  await expect(m.page.getByText('Passkey added')).toBeVisible();
+  await expect(m.page.getByText('Passkey added').last()).toBeVisible();
   await expect(m.page.getByTestId('passkey-list')).toContainText('Walk laptop');
   await shot(m.page, '08-passkeys');
   expect(await prisma.passkey.count({ where: { userId: member.id } })).toBe(1);

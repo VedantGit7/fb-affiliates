@@ -40,7 +40,7 @@ test('the first admin accepts the invitation, sets up two-step sign-in and reach
   const password = `First-${randomUUID()}`;
   await page.getByLabel('New password').fill(password);
   await page.getByRole('button', { name: 'Set password' }).click();
-  await expect(page.getByText('Password updated')).toBeVisible();
+  await expect(page.getByText('Password updated').last()).toBeVisible();
 
   await page.goto('/login');
   await page.getByLabel('Email address').fill(EMAIL);

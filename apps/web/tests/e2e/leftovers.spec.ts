@@ -108,12 +108,12 @@ test('staff edit Program Settings and add a partner by invitation', async ({ pag
   const before = await company.inputValue();
   await company.fill(`Funded Beyond Ltd ${run}`);
   await page.getByRole('button', { name: 'Save changes' }).first().click();
-  await expect(page.getByText('Settings saved')).toBeVisible();
+  await expect(page.getByText('Settings saved').last()).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Company name')).toHaveValue(`Funded Beyond Ltd ${run}`);
   await page.getByLabel('Company name').fill(before);
   await page.getByRole('button', { name: 'Save changes' }).first().click();
-  await expect(page.getByText('Settings saved')).toBeVisible();
+  await expect(page.getByText('Settings saved').last()).toBeVisible();
 
   // Adding a partner sends an invitation; no password is shown
   await page.goto(`${BASE_URL}/admin/partners`);

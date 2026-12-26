@@ -102,7 +102,7 @@ test('from a smart link and a banner to their results', async ({ browser }) => {
   await expect(dialog.getByText('Phone', { exact: true }).first()).toBeVisible();
   await shot(s, '01-staff-smart-link-editor');
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(s.getByText('Smart link added')).toBeVisible();
+  await expect(s.getByText('Smart link added').last()).toBeVisible();
   const card = s.getByRole('region', { name: `Programme ${run}` });
   await expect(card.getByText(`Phones ${run}`)).toBeVisible();
   await expect(card.getByText('70%')).toBeVisible();
@@ -155,7 +155,7 @@ test('from a smart link and a banner to their results', async ({ browser }) => {
   await shot(p, '03-partner-smart-link-refused');
   await dialog.getByLabel('Rule 1, address of page 1').fill(`${LANDING}?p=de`);
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(p.getByText('Smart link added')).toBeVisible();
+  await expect(p.getByText('Smart link added').last()).toBeVisible();
   await expect(p.getByRole('region', { name: `Mine ${run}` }).getByText('Yours')).toBeVisible();
 
   // The builder: a smart link has no direct link, and fits in a short link

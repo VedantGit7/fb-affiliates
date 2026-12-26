@@ -163,7 +163,7 @@ test('staff change every setting, partners compete, and the prizes are approved'
     mimeType: 'image/png',
     buffer: PNG,
   });
-  await expect(page.getByText('Picture saved')).toBeVisible();
+  await expect(page.getByText('Picture saved').last()).toBeVisible();
 
   // ── Dates
   await page.getByLabel('First day').fill(day(-3));

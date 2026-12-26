@@ -144,7 +144,7 @@ test('staff pay through PayPal on the simulator; the payee lock holds the partne
   await page.getByRole('combobox', { name: 'PayPal: paid through' }).click();
   await page.getByRole('option', { name: providerName }).click();
   await page.getByRole('button', { name: 'Save settings' }).click();
-  await expect(page.getByText('Payment settings saved')).toBeVisible();
+  await expect(page.getByText('Payment settings saved').last()).toBeVisible();
   await expect(row).toContainText('Pays PayPal');
   await shot(page, 'staff-providers');
 

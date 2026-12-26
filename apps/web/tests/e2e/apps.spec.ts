@@ -286,7 +286,8 @@ test('a partner in Spanish: chat on the dashboard only, the tour, the chatbot', 
 
   // The tour starts on the dashboard, in Spanish, pointing at the menu
   const tour = page.getByTestId('tour');
-  await expect(tour).toContainText(`Bienvenido ${run}`);
+  // The first page after signing in can be slow on a cold server
+  await expect(tour).toContainText(`Bienvenido ${run}`, { timeout: 20_000 });
   await expect(tour).toContainText('Paso 1 de 4');
   await shot(page, '07-tour');
   await tour.getByTestId('tour-next').click();

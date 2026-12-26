@@ -29,6 +29,10 @@ Steps 5.5–5.7 wait for the Match-Trader sandbox (expected 2026-12-28). Funded 
 
 **Published** with Funded Beyond's yes: the public repository `github.com/VedantGit7/fb-affiliates` (branch `main`, on top of Refferq's history), after a last scan of every file.
 
+**The first runs on GitHub** (CI had only run on this computer before) found three things, fixed: Refferq's `.gitignore` left out our `scripts/` folder (the CI helpers, the load test and the image test), so it is now tracked and linted; the images job's build needed `DATABASE_URL` for Prisma's config; the integration job's settings did not say which proxy to trust (`TRUSTED_PROXIES`), so the web app refused to start, as it should in production.
+
+The third run passed the checks, every package's tests and all 612 API tests; four browser tests had a timing problem only fast machines show: a second "Plan created" or "Listing saved" message appeared while the first was still showing (the local walkthroughs take screenshots in between, which hid it). The tests now wait for the latest message (32 places). One stats test (a reassigned sign-up still counted for the old partner) failed once on GitHub and could not be reproduced here, even on a fresh database in CI's order: watched (OPEN-ITEMS 6.46).
+
 **Still open** (OPEN-ITEMS 1.53–1.56, 3.67–3.69, 5.143–5.146, 6.44–6.45): the repository, Coolify resources, DNS and server look from Funded Beyond; the email accounts and the outside watch; checks only the real Coolify can do; staging redeployed by hand for now.
 
 ---

@@ -123,7 +123,7 @@ test('staff set up leads; the partner sends one; it reaches the advertiser once'
     .fill(`Acepto que el socio de Funded Beyond me llame (${run}).`);
   await settings.getByLabel('Keep names, emails and phones for (days)').fill('45');
   await settings.getByTestId('save-lead-settings').click();
-  await expect(sp.getByText('Lead settings saved')).toBeVisible();
+  await expect(sp.getByText('Lead settings saved').last()).toBeVisible();
   await expect(settings.getByTestId('consent-version')).toHaveText(`Version ${consentBefore + 1}`);
   await settings.scrollIntoViewIfNeeded();
   await shot(sp, 'settings');
@@ -141,7 +141,7 @@ test('staff set up leads; the partner sends one; it reaches the advertiser once'
   await card.getByLabel('Header', { exact: true }).fill('x-api-key');
   await card.getByLabel('API key').fill(`sim-adv-${run}`);
   await card.getByTestId('save-offer-leads').click();
-  await expect(sp.getByText('Lead settings of the offer saved')).toBeVisible();
+  await expect(sp.getByText('Lead settings of the offer saved').last()).toBeVisible();
   await expect(card.getByText('Set', { exact: true })).toBeVisible();
   await expect(card.getByLabel('API key')).toHaveValue('');
   await card.getByTestId('new-status-secret').click();

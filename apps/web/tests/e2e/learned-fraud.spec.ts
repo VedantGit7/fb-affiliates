@@ -83,7 +83,7 @@ test('staff train, watch, switch on and go back; the queue shows the learned sco
   await page.getByLabel('Cleared sales needed').fill('30');
   await page.getByLabel('Share of the partner’s earlier sales staff rejected').uncheck();
   await page.getByTestId('learned-save').click();
-  await expect(page.getByText('Settings saved')).toBeVisible();
+  await expect(page.getByText('Settings saved').last()).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Points it adds at most')).toHaveValue('30');
   await expect(page.getByLabel('Share of the partner’s earlier sales staff rejected')).not.toBeChecked();
@@ -123,7 +123,7 @@ test('staff train, watch, switch on and go back; the queue shows the learned sco
   // Stricter numbers: it no longer qualifies; off is always allowed
   await page.getByLabel('Confirmed sales needed').fill('5000');
   await page.getByTestId('learned-save').click();
-  await expect(page.getByText('Settings saved')).toBeVisible();
+  await expect(page.getByText('Settings saved').last()).toBeVisible();
   await expect(models.first()).toContainText('Watching only');
   await page.getByTestId('learned-mode-off').click();
   await expect(page.getByTestId('learned-mode-off')).toHaveAttribute('aria-pressed', 'true');

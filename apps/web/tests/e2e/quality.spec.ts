@@ -147,7 +147,7 @@ test('staff add a quality rule and reject a failed sale; the partner sees why', 
   await dialog.getByLabel('Challenges').check();
   await shot(page, 'staff-quality-rule-dialog');
   await dialog.getByRole('button', { name: 'Add rule' }).click();
-  await expect(page.getByText('Rule added')).toBeVisible();
+  await expect(page.getByText('Rule added').last()).toBeVisible();
   const card = page.getByTestId('quality-rule').filter({ hasText: ruleName });
   await expect(card.getByTestId('quality-rule-text')).toHaveText(
     'First purchases of challenges from AQ wait 2 days; sent to review if refunded 50% or more',
