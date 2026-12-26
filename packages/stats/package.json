@@ -1,0 +1,27 @@
+{
+  "name": "@fb/stats",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Daily aggregate tables for reports, kept up to date from clicks, traders, events and commissions (SPEC REP-6, REP-7)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit --passWithNoTests",
+    "test:api": "vitest run --project api"
+  },
+  "dependencies": {
+    "@fb/db": "workspace:*",
+    "@fb/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@fb/engine": "workspace:*",
+    "@fb/ingest": "workspace:*",
+    "@fb/platforms": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

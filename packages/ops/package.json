@@ -1,0 +1,30 @@
+{
+  "name": "@fb/ops",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Proof and monitoring (SPEC BEY-4, BEY-22): the nightly check of the money and the totals, heartbeats, System health and its alerts, and the repeated check of partners' own domains",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit --passWithNoTests",
+    "test:api": "vitest run --project api"
+  },
+  "dependencies": {
+    "@fb/db": "workspace:*",
+    "@fb/ingest": "workspace:*",
+    "@fb/mail": "workspace:*",
+    "@fb/platforms": "workspace:*",
+    "@fb/shared": "workspace:*",
+    "@fb/stats": "workspace:*",
+    "@fb/telemetry": "workspace:*"
+  },
+  "devDependencies": {
+    "@fb/engine": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

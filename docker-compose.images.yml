@@ -1,0 +1,166 @@
+# The whole system run from its production images, on an empty database of its own, so the API and
+# browser tests can run against what will be deployed (P5 step 5.1; CI's `images` job does the same).
+#
+#   ENV_FILE=local.env TAG=p5 docker compose -f docker-compose.images.yml --env-file local.env up -d --wait
+#   ... run the tests with DATABASE_URL=postgresql://fb:<password>@localhost:5441/fb_images and
+#       MAILPIT_URL=http://localhost:8026 ...
+#   docker compose -f docker-compose.images.yml --env-file local.env down
+#
+# Every service shares one network namespace (`net`), as in a pod: the tests point the app at the
+# simulator as http://127.0.0.1:4010 and at each other on localhost, and that has to mean the same
+# inside a container as on the machine running the tests. Only `net` publishes ports, to 127.0.0.1.
+# This is for tests only: it runs the simulators and test settings, and keeps the database in memory.
+#
+# ENV_FILE holds the settings and secrets (git-ignored local.env here; generated per run in CI).
+# Images are built first, tagged fb-affiliates-<name>:${TAG}.
+name: fb-affiliates-images
+
+x-app: &app
+  network_mode: service:net
+  env_file: ${ENV_FILE:?set ENV_FILE to the settings file}
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+x-db-url: &db-url postgresql://fb:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@localhost:5432/fb_images
+
+services:
+  # Holds the shared network namespace and publishes its ports; does nothing else
+  net:
+    image: fb-affiliates-tracker:${TAG:?set TAG to the image tag}
+    command: ["node", "-e", "setInterval(() => {}, 1 << 30)"]
+    healthcheck:
+      disable: true
+    # The machine running the tests, for the receivers some tests start (TEST_RECEIVER_HOST)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:3100:3100" # web
+      - "127.0.0.1:3200:3200" # tracker
+      - "127.0.0.1:3300:3300" # Events API
+      - "127.0.0.1:4010:4010" # simulators
+      - "127.0.0.1:5441:5432" # database (for the tests)
+      - "127.0.0.1:8026:8025" # Mailpit (for the tests)
+      - "127.0.0.1:1026:1025" # Mailpit SMTP (tests that send email themselves)
+
+  db:
+    image: postgres:17-alpine
+    network_mode: service:net
+    environment:
+      POSTGRES_USER: fb
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: fb_images
+    tmpfs:
+      - /var/lib/postgresql/data # empty at every start
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fb -d fb_images"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:latest
+    network_mode: service:net
+
+  migrate:
+    image: fb-affiliates-migrate:${TAG}
+    network_mode: service:net
+    environment:
+      DATABASE_URL: *db-url
+    depends_on:
+      db:
+        condition: service_healthy
+
+  simulator:
+    image: fb-affiliates-connector:${TAG}
+    network_mode: service:net
+    command: ["node", "dist/simulator.mjs"]
+    env_file: ${ENV_FILE}
+    environment:
+      NODE_ENV: development
+      # All addresses of the shared namespace: published ports arrive on its network address,
+      # not on 127.0.0.1 (the port itself is published to the machine's 127.0.0.1 only)
+      MT_SIM_HOST: 0.0.0.0
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4010/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 2s
+      retries: 30
+
+  web:
+    <<: *app
+    image: fb-affiliates-web:${TAG}
+    environment:
+      DATABASE_URL: *db-url
+      PORT: "3100"
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      # Required in production; the tests reach the app over loopback
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+    volumes:
+      # Shared with the tests, which read the stored (encrypted) files
+      - ${DOCUMENTS_DIR:-./.data/images/documents}:/data/documents
+      - ${CREATIVES_DIR:-./.data/images/creatives}:/data/creatives
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3100/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 2s
+      retries: 60
+
+  tracker:
+    <<: *app
+    image: fb-affiliates-tracker:${TAG}
+    environment:
+      DATABASE_URL: *db-url
+      TRACKER_SETTINGS_CACHE_SECONDS: "0" # tests change settings and expect them at once
+      # The stand-in website the tests land on (/_dev/landing); never set in a real deployment
+      TRACKER_DEV_LANDING: "1"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3200/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 2s
+      retries: 30
+
+  api:
+    <<: *app
+    image: fb-affiliates-api:${TAG}
+    environment:
+      DATABASE_URL: *db-url
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3300/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 2s
+      retries: 30
+
+  # The worker only runs with the profile "worker": most tests expect no worker (OPEN-ITEMS 6.30);
+  # the WITH_WORKER=1 tests start it.
+  worker:
+    <<: *app
+    image: fb-affiliates-connector:${TAG}
+    profiles: ["worker"]
+    environment:
+      DATABASE_URL: *db-url
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      PAYOUT_CHECK_SECONDS: "20"
+      TIER_SETTLEMENT_MINUTES: "1"

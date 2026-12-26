@@ -1,0 +1,22 @@
+{
+  "name": "@fb/ai",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AI reports (SPEC AI-1, AI-2): the AI provider behind an adapter (Anthropic's SDK, pointed at our simulator unless live use is switched on), placeholders for partner names and codes, and the check that every number in an answer is in the report",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit --passWithNoTests"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

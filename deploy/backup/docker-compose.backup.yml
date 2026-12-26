@@ -1,0 +1,76 @@
+# Backups (step 5.4, RUNBOOK part 4): add this file to the install's compose files, for example
+#   docker compose -f docker-compose.yml -f deploy/backup/docker-compose.backup.yml up -d
+# It makes the database copy every finished part of its change log into the backups volume (at least
+# once a minute while anything is written), and adds the `backup` service: a full copy of the
+# database and the files every night, kept BACKUP_KEEP_DAYS, all of it copied away with
+# BACKUP_COPY_COMMAND. Restoring is deploy/backup/restore.sh (RUNBOOK part 4).
+#
+# With a database provider that keeps its own backups with point-in-time recovery, leave the `db`
+# part out and set DATABASE_BACKUPS=managed for `backup` and the web app: then only the files are
+# copied here.
+
+services:
+  db:
+    # The folder for the change log belongs to the database's user before the database starts
+    entrypoint:
+      - sh
+      - -c
+      - mkdir -p /backups/wal && chown postgres:postgres /backups/wal && exec docker-entrypoint.sh "$$@"
+      - --
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      # A part of the change log is closed and copied at least every minute
+      - -c
+      - archive_timeout=60
+      - -c
+      - archive_command=test ! -f /backups/wal/%f.gz && gzip -c %p > /backups/wal/%f.gz.part && mv /backups/wal/%f.gz.part /backups/wal/%f.gz
+    volumes:
+      - backups:/backups
+      - ./deploy/backup:/scripts:ro
+      # A new database lets the backup service connect for full copies
+      - ./deploy/backup/allow-replication.sh:/docker-entrypoint-initdb.d/50-allow-replication.sh:ro
+
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    entrypoint: ["sh", "/scripts/backup.sh", "run"]
+    environment:
+      DATABASE_URL: postgresql://fb:${POSTGRES_PASSWORD}@db:5432/${DB_NAME:-fb_affiliates_p0}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-1}
+      BACKUP_COPY_COMMAND: ${BACKUP_COPY_COMMAND:-}
+      DATABASE_BACKUPS: ${DATABASE_BACKUPS:-}
+    volumes:
+      - backups:/backups
+      - ./deploy/backup:/scripts:ro
+      # The files: read only
+      - documents:/files/documents:ro
+      - creatives:/files/creatives:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Brings the database and the files back onto this server's EMPTY volumes, then stops
+  # (RUNBOOK part 4): docker compose ... --profile restore run --rm restore, then up -d as usual.
+  restore:
+    image: postgres:17-alpine
+    profiles: [restore]
+    entrypoint: ["sh", "/scripts/restore.sh"]
+    environment:
+      RESTORE_TO: ${RESTORE_TO:-latest}
+      RESTORE_THEN: stop
+      RESTORE_FILES_TO: /files
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - backups:/backups
+      - ./deploy/backup:/scripts:ro
+      - documents:/files/documents
+      - creatives:/files/creatives
+
+volumes:
+  backups:
+  creatives:

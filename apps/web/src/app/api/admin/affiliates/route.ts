@@ -1,0 +1,218 @@
+import { STATE_LABEL } from '@fb/shared/compliance';
+import { PARTNER_STATUS_LABELS } from '@fb/shared/partners';
+import { logger } from '@fb/telemetry/log';
+import { type NextRequest, NextResponse } from 'next/server';
+import { visibleAffiliateIds } from '@/lib/access';
+import { logAuditAction } from '@/lib/audit';
+import { auth, PARTNER_INVITE_REDIRECT } from '@/lib/auth';
+import { subtree, unitDepths } from '@/lib/brand-admin';
+import { brandNow } from '@/lib/brand-context';
+import { toCsv } from '@/lib/csv';
+import { currentBrandId } from '@/lib/current-brand';
+import {
+  listPartners,
+  managerCandidates,
+  type PartnersQuery,
+  partnersQuery,
+  statusCounts,
+} from '@/lib/partners';
+import { requirePermission, staffContext } from '@/lib/permissions';
+import { prisma } from '@/lib/prisma';
+import { generateReferralCode } from '@/lib/users';
+import { affiliateCreateSchema } from '@/lib/validations';
+
+const log = logger('affiliates');
+
+/**
+ * The partners grid (SPEC ADM-1): search and filters, sorting (KPI columns too), paging, counts
+ * per status for the tabs and the approval queue, and a CSV export of every matching partner
+ * (`?format=csv`, audit-logged).
+ */
+export async function GET(request: NextRequest) {
+  const denied = requirePermission(request, 'affiliates.view');
+  if (denied) return denied;
+  const parsed = partnersQuery.safeParse(Object.fromEntries(request.nextUrl.searchParams));
+  if (!parsed.success)
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Invalid filter' }, { status: 400 });
+  const q: PartnersQuery = parsed.data;
+  // Business units (ROL-4): a unit counts with every unit below it
+  const unitRows = await prisma.businessUnit.findMany({
+    select: { id: true, parentId: true, name: true, sortOrder: true },
+    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+  });
+  if (q.unit && q.unit !== 'none') q.unitIds = [...subtree(unitRows, q.unit)];
+  const depths = unitDepths(unitRows);
+  const units: { id: string; name: string; depth: number }[] = [];
+  const walk = (parent: string | null) => {
+    for (const u of unitRows.filter((x) => x.parentId === parent)) {
+      units.push({ id: u.id, name: u.name, depth: depths.get(u.id) ?? 0 });
+      walk(u.id);
+    }
+  };
+  walk(null);
+
+  if (request.nextUrl.searchParams.get('format') === 'csv') {
+    const { rows } = await listPartners(prisma, q, { all: true, ids: await visibleAffiliateIds(request) });
+    const cents = (c: number) => (c / 100).toFixed(2);
+    const body = toCsv(
+      [
+        'Name',
+        'Email',
+        'Company',
+        'Code',
+        'Status',
+        'Group',
+        'Manager',
+        'Tags',
+        'Country',
+        'Joined',
+        'Last sign-in',
+        'Clicks',
+        'Leads',
+        'Customers',
+        'Net sales (USD)',
+        'Commission (USD)',
+        'Risk level',
+        'Risk score',
+        'Trust level',
+        'Compliance',
+        'Payments held for compliance',
+      ],
+      rows.map((r) => [
+        r.name,
+        r.email,
+        r.company ?? '',
+        r.referralCode,
+        PARTNER_STATUS_LABELS[r.status as keyof typeof PARTNER_STATUS_LABELS] ?? r.status,
+        r.group?.name ?? '',
+        r.manager?.name ?? '',
+        r.tags.join('; '),
+        r.country ?? '',
+        r.joinedAt.toISOString().slice(0, 10),
+        r.lastLogin?.toISOString().slice(0, 10) ?? '',
+        r.stats.clicks,
+        r.stats.leads,
+        r.stats.customers,
+        cents(r.stats.revenueCents),
+        cents(r.stats.earningsCents),
+        r.risk.level,
+        r.risk.score,
+        r.risk.trust,
+        STATE_LABEL[r.compliance.state],
+        r.compliance.paymentsHeld ? 'Yes' : 'No',
+      ]),
+    );
+    await logAuditAction({
+      request,
+      actorId: request.headers.get('x-user-id')!,
+      action: 'PARTNERS_EXPORTED',
+      objectType: 'AFFILIATE',
+      objectId: 'LIST',
+      payload: { count: rows.length, filters: { ...q, page: undefined, pageSize: undefined } },
+    });
+    return new NextResponse(body, {
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="partners-${new Date().toISOString().slice(0, 10)}.csv"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  const [list, counts, managers, groups, tags] = await Promise.all([
+    listPartners(prisma, q, { ids: await visibleAffiliateIds(request) }),
+    statusCounts(prisma, q),
+    managerCandidates(prisma),
+    prisma.partnerGroup.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    prisma.$queryRaw<{ tag: string; n: bigint }[]>`
+      SELECT tag, COUNT(*) AS n FROM affiliates, unnest(tags) AS tag WHERE brand_id = ${brandNow()} GROUP BY tag ORDER BY tag`,
+  ]);
+  return NextResponse.json({
+    ...list,
+    page: q.page,
+    pageSize: q.pageSize,
+    counts,
+    managers,
+    groups,
+    units,
+    tags: tags.map((t) => ({ tag: t.tag, count: Number(t.n) })),
+  });
+}
+
+/**
+ * Adds a partner by hand (ADM-1). The account is active straight away and the partner is emailed a
+ * link to choose their own password: staff never see or set it (step 2.1 replaced Refferq's
+ * "temporary password shown once").
+ */
+export async function POST(request: NextRequest) {
+  const denied = requirePermission(request, 'affiliates.manage');
+  if (denied) return denied;
+  const actor = staffContext(request);
+
+  const parsed = affiliateCreateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Validation failed', details: parsed.error.issues }, { status: 400 });
+  }
+  const { name } = parsed.data;
+  const email = parsed.data.email.toLowerCase().trim();
+
+  // A person who is already a partner of another brand joins this one with the same sign-in (ROL-4)
+  const known = await prisma.user.findUnique({
+    where: { email },
+    select: {
+      id: true,
+      role: true,
+      affiliates: { where: { brandId: currentBrandId(request) }, select: { id: true } },
+    },
+  });
+  if (known && (known.role !== 'AFFILIATE' || known.affiliates.length)) {
+    return NextResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
+  }
+
+  const { affiliate, user } = await prisma.$transaction(async (tx) => {
+    const user = known
+      ? await tx.user.update({ where: { id: known.id }, data: { status: 'ACTIVE' } })
+      : await tx.user.create({ data: { email, name, role: 'AFFILIATE', status: 'ACTIVE' } });
+    const affiliate = await tx.affiliate.create({
+      data: {
+        userId: user.id,
+        referralCode: generateReferralCode(name),
+        payoutDetails: {},
+        status: 'ACTIVE',
+        approvedAt: new Date(),
+        statusReason: 'Added by staff',
+      },
+    });
+    return { affiliate, user };
+  });
+  await logAuditAction({
+    request,
+    actorId: actor?.userId ?? null,
+    action: 'partner.created',
+    objectType: 'affiliate',
+    objectId: affiliate.id,
+    payload: { email },
+  });
+
+  const result = {
+    success: true,
+    affiliate: {
+      id: affiliate.id,
+      userId: user.id,
+      name: user.name,
+      email: user.email,
+      referralCode: affiliate.referralCode,
+      createdAt: affiliate.createdAt,
+    },
+  };
+  try {
+    await auth.api.requestPasswordReset({ body: { email, redirectTo: PARTNER_INVITE_REDIRECT } });
+  } catch (error) {
+    log.error('Partner invite email failed', error);
+    return NextResponse.json(
+      { ...result, warning: 'Partner added, but the invitation email could not be sent' },
+      { status: 201 },
+    );
+  }
+  return NextResponse.json({ ...result, invited: true }, { status: 201 });
+}

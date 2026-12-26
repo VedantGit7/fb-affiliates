@@ -1,48 +1,156 @@
+# Local development services. Start with:  docker compose --env-file local.env up -d
+# The web app runs on the host (pnpm dev) or as the `web` service (profile: app).
+name: fb-affiliates
+
 services:
-  app:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: fb
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in local.env}
+      POSTGRES_DB: ${DB_NAME:-fb_affiliates_p0}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5440}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    ports:
+      - "127.0.0.1:6390:6379"
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025" # web UI
+      - "127.0.0.1:1025:1025" # SMTP
+
+  # Production-style run of the app (profile "app"):
+  #   docker compose --env-file local.env --profile app up --build
+  # `migrate` applies database migrations, then `web` and `tracker` start.
+  migrate:
+    profiles: ["app"]
     build:
       context: .
-      dockerfile: Dockerfile
-    container_name: refferq-app
-    restart: unless-stopped
-    ports:
-      - "3000:3000"
+      dockerfile: apps/web/Dockerfile
+      target: migrate
     environment:
-      - DATABASE_URL=postgresql://refferq:refferq@db:5432/refferq
-      - JWT_SECRET=${JWT_SECRET:-change-me-to-a-random-string-min-32-chars}
-      - RESEND_API_KEY=${RESEND_API_KEY:-}
-      - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-Refferq <onboarding@resend.dev>}
-      - ADMIN_EMAILS=${ADMIN_EMAILS:-}
-      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      DATABASE_URL: postgresql://fb:${POSTGRES_PASSWORD}@db:5432/${DB_NAME:-fb_affiliates_p0}
     depends_on:
       db:
         condition: service_healthy
-    networks:
-      - refferq-network
 
-  db:
-    image: postgres:16-alpine
-    container_name: refferq-db
-    restart: unless-stopped
+  web:
+    profiles: ["app"]
+    hostname: fb-web # stays the same after an update (System health)
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3100}
+        NEXT_PUBLIC_TRACKER_URL: ${NEXT_PUBLIC_TRACKER_URL:-http://localhost:3200}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3300}
+    env_file: local.env
     environment:
-      - POSTGRES_USER=refferq
-      - POSTGRES_PASSWORD=refferq
-      - POSTGRES_DB=refferq
+      DATABASE_URL: postgresql://fb:${POSTGRES_PASSWORD}@db:5432/${DB_NAME:-fb_affiliates_p0}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      DOCUMENT_STORAGE_DIR: /data/documents
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Partners' compliance documents, stored encrypted (back this up with the database)
+      - documents:/data/documents
     ports:
-      - "5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U refferq"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    networks:
-      - refferq-network
+      - "127.0.0.1:3100:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # Click tracker: tracking links /r/<code> and the site script /t.js
+  tracker:
+    profiles: ["app"]
+    hostname: fb-tracker # stays the same after an update (System health)
+    build:
+      context: .
+      dockerfile: apps/tracker/Dockerfile
+    env_file: local.env
+    environment:
+      DATABASE_URL: postgresql://fb:${POSTGRES_PASSWORD}@db:5432/${DB_NAME:-fb_affiliates_p0}
+    ports:
+      - "127.0.0.1:3200:3200"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # Events API and platform webhooks (POST /v1/events, /webhooks/<platform>/<connector>)
+  api:
+    profiles: ["app"]
+    hostname: fb-api # stays the same after an update (System health)
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file: local.env
+    environment:
+      DATABASE_URL: postgresql://fb:${POSTGRES_PASSWORD}@db:5432/${DB_NAME:-fb_affiliates_p0}
+    ports:
+      - "127.0.0.1:3300:3300"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # Connector worker: scheduled platform syncs, "Sync now", pending events, exchange rates
+  connector:
+    profiles: ["app"]
+    hostname: fb-connector # stays the same after an update (System health)
+    build:
+      context: .
+      dockerfile: apps/connector/Dockerfile
+    env_file: local.env
+    environment:
+      DATABASE_URL: postgresql://fb:${POSTGRES_PASSWORD}@db:5432/${DB_NAME:-fb_affiliates_p0}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # Match-Trader simulator (development only; profile "sim"). Webhooks go to the api service.
+  mt-simulator:
+    profiles: ["sim"]
+    build:
+      context: .
+      dockerfile: apps/connector/Dockerfile
+    command: ["node", "dist/simulator.mjs"]
+    environment:
+      NODE_ENV: development
+      MT_SIM_HOST: 0.0.0.0
+      MT_SIM_TOKEN: ${MT_SIM_TOKEN:-sim-token}
+      MT_SIM_WEBHOOK_URL: ${MT_SIM_WEBHOOK_URL:-}
+      MT_SIM_WEBHOOK_SECRET: ${MT_SIM_WEBHOOK_SECRET:-}
+    ports:
+      - "127.0.0.1:4010:4010"
+
+  # Virus scanner for uploads (profile "scan"); set UPLOAD_SCAN=clamav, CLAMAV_HOST=clamav in local.env.
+  # The image loads its virus definitions on start (a few minutes; ClamAV recommends 3 to 4 GB of memory).
+  clamav:
+    profiles: ["scan"]
+    image: clamav/clamav:stable
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - clamav:/var/lib/clamav
 
 volumes:
-  postgres_data:
-
-networks:
-  refferq-network:
-    driver: bridge
+  pgdata:
+  clamav:
+  documents:

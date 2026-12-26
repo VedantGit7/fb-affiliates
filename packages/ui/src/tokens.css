@@ -1,0 +1,104 @@
+/*
+ * Funded Beyond design tokens: THE THEME HOOK.
+ *
+ * Components never hard-code colours. They use Tailwind classes such as bg-primary or
+ * text-muted-foreground, which read these variables through theme.css.
+ * Any CSS colour format works (hex, rgb, hsl, oklch).
+ *
+ * Source: the registered Funded Beyond logos (../../../Registered Logos FundedBeyond/).
+ *   Wordmark navy      #0A1F3D  -> text (foreground)
+ *   Mark navy          #16284B
+ *   Icon gradient      #1D3266 -> #101D42  -> primary (buttons, links, focus)
+ * The logo kit has no accent colour and no font. Neutrals below are tinted with the brand
+ * navy; status and chart colours are chosen to sit well next to it. Inter is used until a
+ * brand typeface is supplied.
+ */
+
+:root {
+  /* Brand */
+  --brand-name: "Funded Beyond";
+  --brand-navy: #1d3266;
+  --brand-navy-deep: #101d42;
+  --brand-ink: #0a1f3d;
+  --font-sans:
+    "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 0.625rem;
+
+  /* Surfaces and text */
+  --background: #ffffff;
+  --foreground: var(--brand-ink);
+  --card: #ffffff;
+  --card-foreground: var(--brand-ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--brand-ink);
+  --muted: #f3f5f9;
+  --muted-foreground: #5b6679;
+  --border: #e1e6ee;
+  --input: #d6dce6;
+  --ring: #3b5aa6;
+
+  /* Actions */
+  --primary: var(--brand-navy);
+  --primary-foreground: #ffffff;
+  --secondary: #eef1f8;
+  --secondary-foreground: var(--brand-navy);
+  --accent: #eef1f8;
+  --accent-foreground: var(--brand-navy);
+  --destructive: #d92d20;
+  --destructive-foreground: #ffffff;
+
+  /* Status (money states: pending, approved, paid, held, reversed) */
+  --success: #12805c;
+  --success-foreground: #ffffff;
+  --warning: #f2a100;
+  --warning-foreground: #1f1300;
+  --info: #2f6fde;
+  --info-foreground: #ffffff;
+
+  /* Charts: brand navy first, then distinct hues that stay readable on white */
+  --chart-1: var(--brand-navy);
+  --chart-2: #2f9e8f;
+  --chart-3: #e8902a;
+  --chart-4: #6c63d9;
+  --chart-5: #d9487a;
+
+  /* Sidebar */
+  --sidebar-background: #f7f8fb;
+  --sidebar-foreground: #33405a;
+  --sidebar-primary: var(--brand-navy);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e9edf6;
+  --sidebar-accent-foreground: var(--brand-navy);
+  --sidebar-border: #e1e6ee;
+  --sidebar-ring: #3b5aa6;
+}
+
+.dark {
+  --background: #0b1428;
+  --foreground: #e8ecf4;
+  --card: #101b33;
+  --card-foreground: #e8ecf4;
+  --popover: #101b33;
+  --popover-foreground: #e8ecf4;
+  --muted: #16223d;
+  --muted-foreground: #9aa6bd;
+  --border: #22304f;
+  --input: #2a3a5e;
+  --ring: #7d98dc;
+  --primary: #8fa8e6;
+  --primary-foreground: var(--brand-navy-deep);
+  --secondary: #16223d;
+  --secondary-foreground: #e8ecf4;
+  --accent: #1a2747;
+  --accent-foreground: #e8ecf4;
+  --sidebar-background: #0a1222;
+  --sidebar-foreground: #c9d2e3;
+  --sidebar-primary: #8fa8e6;
+  --sidebar-primary-foreground: var(--brand-navy-deep);
+  --sidebar-accent: #16223d;
+  --sidebar-accent-foreground: #e8ecf4;
+  --sidebar-border: #1a2747;
+  --sidebar-ring: #7d98dc;
+}

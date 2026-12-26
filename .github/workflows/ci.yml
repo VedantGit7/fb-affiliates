@@ -1,0 +1,238 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Fast checks: no services needed
+  check:
+    runs-on: ubuntu-latest
+    env:
+      # prisma generate needs a value only; nothing connects to it in this job
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: node scripts/check-dockerfiles.mjs # every image copies the packages its app needs
+      - run: node scripts/check-licenses.mjs # what ships is MIT, Apache, BSD, ISC or as permissive
+      - run: pnpm audit --prod --audit-level high # known vulnerabilities in what ships
+      - run: bash -n scripts/test-images.sh
+      - run: pnpm db:generate
+      - run: pnpm typecheck
+      - run: pnpm test # unit tests in every package (turbo)
+      - run: pnpm build
+
+  # The real app against real Postgres and Mailpit: API tests and browser tests
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      BETTER_AUTH_URL: http://localhost:3100
+      NEXT_PUBLIC_APP_URL: http://localhost:3100
+      COOKIE_SECURE: "false"
+      STAFF_2FA_REQUIRED: "true"
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      EMAIL_FROM: Funded Beyond Partners <no-reply@ci.test>
+      MAILPIT_URL: http://localhost:8025
+      TEST_BASE_URL: http://localhost:3100
+      TEST_TRACKER_URL: http://localhost:3200
+      TRACKER_URL: http://localhost:3200
+      NEXT_PUBLIC_TRACKER_URL: http://localhost:3200
+      TRACKER_SETTINGS_CACHE_SECONDS: "0" # tests change connector settings and expect them at once
+      NEXT_PUBLIC_API_URL: http://localhost:3300
+      TEST_API_URL: http://localhost:3300
+      TEST_SIM_URL: http://127.0.0.1:4010
+      MT_SIM_TOKEN: sim-ci-token
+      # The simulator stands in for postback receivers, Telegram, Slack and Discord
+      POSTBACKS_ALLOW_PRIVATE_NETWORKS: "true"
+      TELEGRAM_API_URL: http://127.0.0.1:4010/telegram
+      ALERT_EXTRA_HOSTS: 127.0.0.1:4010
+      # Tests stop and break things on purpose; nobody needs to hear about it
+      SYSTEM_ALERTS: "off"
+      PW_CHANNEL: chromium
+      # Uploads are scanned by the simulator's stand-in virus scanner; sign-ups read a country header
+      UPLOAD_SCAN: clamav
+      CLAMAV_HOST: 127.0.0.1
+      CLAMAV_PORT: "3311"
+      SIGNUP_COUNTRY_HEADER: cf-ipcountry
+      VAPID_SUBJECT: mailto:partners@example.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Random secrets for this run only
+        run: |
+          echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "DATA_ENCRYPTION_KEYS=k1:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "IP_HASH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - name: Web push keys for this run only
+        run: node scripts/ci-vapid.mjs >> "$GITHUB_ENV"
+      - run: pnpm db:generate
+      - run: pnpm db:migrate
+      - run: pnpm build
+      - name: Start the app, tracker, API and Match-Trader simulator
+        run: |
+          pnpm --filter @fb/web start -p 3100 > app.log 2>&1 &
+          pnpm --filter @fb/tracker start > tracker.log 2>&1 &
+          pnpm --filter @fb/api start > api.log 2>&1 &
+          pnpm --filter @fb/connector start:simulator > sim.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3100/api/health && curl -sf http://localhost:3200/health && curl -sf http://localhost:3300/health && curl -sf http://127.0.0.1:4010/health && exit 0
+            sleep 1
+          done
+          cat app.log tracker.log api.log sim.log
+          exit 1
+      - run: pnpm --filter @fb/ingest test:api
+      - run: pnpm --filter @fb/ops test:api
+      - run: pnpm --filter @fb/mail test:api
+      - run: pnpm --filter @fb/stats test:api
+      - run: pnpm --filter @fb/api test:api
+      - run: pnpm --filter @fb/connector test:api
+      - run: pnpm --filter @fb/tracker test:api
+      - run: pnpm --filter @fb/web test:api
+      - run: pnpm --filter @fb/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @fb/web test:e2e
+      - name: App log and Playwright report on failure
+        if: failure()
+        run: cat app.log tracker.log api.log sim.log || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          retention-days: 7
+
+  # The production images, built from scratch and run together on an empty database, with the
+  # same tests, then the tests that need the built worker (OPEN-ITEMS 6.7)
+  images:
+    runs-on: ubuntu-latest
+    # Publishing the tested images (last step) needs to write packages; nothing else is written
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ci
+      ENV_FILE: ci.env
+      PW_CHANNEL: chromium
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Build the images
+        run: |
+          # The label links each published image to this repository (GitHub's registry)
+          src="--label org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY --label org.opencontainers.image.revision=$GITHUB_SHA"
+          docker build $src -f apps/web/Dockerfile --target migrate -t fb-affiliates-migrate:$TAG .
+          docker build $src -f apps/web/Dockerfile -t fb-affiliates-web:$TAG .
+          for a in tracker api connector; do docker build $src -f apps/$a/Dockerfile -t fb-affiliates-$a:$TAG .; done
+          docker build $src -f deploy/backup/Dockerfile -t fb-affiliates-postgres:$TAG .
+          docker images 'fb-affiliates-*'
+      # The tests run on the runner and reach the containers on localhost
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5441/ci
+      - name: Build the packages the tests import (the SDK, the MCP server)
+        run: pnpm build
+      - name: Settings and random secrets for this run only
+        run: |
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)"
+            echo "DATA_ENCRYPTION_KEYS=k1:$(openssl rand -base64 32)"
+            echo "IP_HASH_SECRET=$(openssl rand -hex 32)"
+            node scripts/ci-vapid.mjs
+            cat <<'SETTINGS'
+          BETTER_AUTH_URL=http://localhost:3100
+          NEXT_PUBLIC_APP_URL=http://localhost:3100
+          COOKIE_SECURE=false
+          STAFF_2FA_REQUIRED=true
+          EMAIL_FROM="Funded Beyond Partners <no-reply@ci.test>"
+          TRACKER_URL=http://localhost:3200
+          NEXT_PUBLIC_TRACKER_URL=http://localhost:3200
+          API_URL=http://localhost:3300
+          MT_SIM_TOKEN=sim-ci-token
+          POSTBACKS_ALLOW_PRIVATE_NETWORKS=true
+          TELEGRAM_API_URL=http://127.0.0.1:4010/telegram
+          ALERT_EXTRA_HOSTS=127.0.0.1:4010
+          SYSTEM_ALERTS=off
+          PAYMENT_CYCLES=off
+          UPLOAD_SCAN=clamav
+          CLAMAV_HOST=127.0.0.1
+          CLAMAV_PORT=3311
+          SIGNUP_COUNTRY_HEADER=cf-ipcountry
+          # A production server refuses to start without it; the tests call the app directly
+          TRUSTED_PROXIES=127.0.0.1/32
+          VAPID_SUBJECT=mailto:partners@example.com
+          IDENTITY_CHECK_SECONDS=20
+          SETTINGS
+          } | sed 's/^          //' > ci.env
+      - run: pnpm --filter @fb/web exec playwright install --with-deps chromium
+      - name: Start from the images, run the tests, then the built worker's tests
+        run: STEPS="up firstrun api e2e worker" scripts/test-images.sh
+      # Only images that passed every test above, only from the main branch: Coolify deploys them
+      # (RUNBOOK part 8). Tags: the commit (production is pinned to one) and `main` (staging follows it).
+      - name: Publish the tested images to GitHub's registry
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for a in migrate web tracker api connector postgres; do
+            for t in "$GITHUB_SHA" main; do
+              docker tag fb-affiliates-$a:$TAG ghcr.io/$owner/fb-affiliates-$a:$t
+              docker push --quiet ghcr.io/$owner/fb-affiliates-$a:$t
+            done
+          done
+          echo "Published ghcr.io/$owner/fb-affiliates-*:$GITHUB_SHA (and :main)"
+      - name: Container logs on failure
+        if: failure()
+        run: STEPS=logs scripts/test-images.sh || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-images
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          retention-days: 7

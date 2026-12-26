@@ -1,0 +1,48 @@
+{
+  "name": "@fb/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Events API and platform webhooks (SPEC EVT-1..6, MTR-2, MTR-11)",
+  "exports": {
+    "./app": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "node build.mjs",
+    "start": "node dist/server.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit --passWithNoTests",
+    "test:api": "vitest run --project api"
+  },
+  "dependencies": {
+    "@fb/db": "workspace:*",
+    "@fb/ingest": "workspace:*",
+    "@fb/platforms": "workspace:*",
+    "@fb/shared": "workspace:*",
+    "@fb/telemetry": "workspace:*",
+    "@hono/node-server": "^2.1.11",
+    "@hono/zod-openapi": "1.6.4",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.2.0",
+    "@opentelemetry/exporter-metrics-otlp-http": "^0.303.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-metrics": "^3.2.0",
+    "@opentelemetry/sdk-trace": "^3.2.0",
+    "@prisma/adapter-pg": "catalog:",
+    "@prisma/client": "catalog:",
+    "hono": "^4.13.26",
+    "intl-messageformat": "^11.0.0",
+    "pg": "catalog:",
+    "pino": "^10.4.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,664 @@
+# Runbook
+
+How to build, check, run and recover the Funded Beyond partner system. Each phase 5 step writes its part
+(REFFERQ-TO-100 §10): **what to do, in what order, how to check it worked, and how to undo it.** Every
+setting is named here; its value goes into the server's secret store, never into this file or the
+repository.
+
+| Part | Written by step | State |
+|---|---|---|
+| [1. Build the images and prove them](#1-build-the-images-and-prove-them) | 5.1 | ✅ |
+| [2. Security settings and checks](#2-security-settings-and-checks) | 5.2 | ✅ |
+| [3. Capacity and what to do when a part is slow or down](#3-capacity-and-what-to-do-when-a-part-is-slow-or-down) | 5.3 | ✅ |
+| [4. Backups, restore, monitoring and alerts](#4-backups-restore-monitoring-and-alerts) | 5.4 | ✅ |
+| 5. Connecting Match-Trader | 5.5 | ⚪ |
+| 6. Connecting each outside provider | 5.6 | ⚪ |
+| 7. Moving from the old tool | 5.7 | ⚪ |
+| [8. Launch setup and acceptance](#8-launch-setup-and-acceptance): A. Deploying staging and production | 5.8 | 🟡 A written; B (launch check, acceptance) to come |
+| 9. Go-live day and the first weeks | 5.9 | ⚪ |
+
+---
+
+## 1. Build the images and prove them
+
+Five images, one per program, all built from the repository root. `<tag>` is the version being
+released, for example the commit's short hash.
+
+| Image | Dockerfile | What it runs |
+|---|---|---|
+| `fb-affiliates-migrate:<tag>` | `apps/web/Dockerfile`, `--target migrate` | the database migrations, once per release, before the rest |
+| `fb-affiliates-web:<tag>` | `apps/web/Dockerfile` | the back office, the partner portal and their API (port 3000 by default) |
+| `fb-affiliates-tracker:<tag>` | `apps/tracker/Dockerfile` | tracking links and the site script |
+| `fb-affiliates-api:<tag>` | `apps/api/Dockerfile` | the Events API and platform webhooks |
+| `fb-affiliates-connector:<tag>` | `apps/connector/Dockerfile` | the worker (`node dist/worker.mjs`); the same image holds the simulators for tests |
+
+**What to do, in order**
+
+1. **Check the Dockerfiles copy what their apps need:**
+
+   ```
+   node scripts/check-dockerfiles.mjs
+   ```
+
+   It names any workspace package an image misses. Run it after adding a package or a dependency
+   between packages.
+2. **Build each image**, without the cache for a release:
+
+   ```
+   docker build --no-cache -f apps/web/Dockerfile -t fb-affiliates-web:<tag> .
+   ```
+
+   and the same for the other four (the migrations image: `-f apps/web/Dockerfile --target migrate`). The web build needs about **4 GB of free memory** (Next's type
+   check; OPEN-ITEMS 5.126). A build takes 2–4 minutes each on an 8-core machine.
+3. **Run the whole system from the images on an empty database and test it:**
+
+   ```
+   ENV_FILE=<settings file> TAG=<tag> scripts/test-images.sh
+   ```
+
+   The settings file has the same names as `.env.example`, with test values (CI makes one per run with
+   random secrets). The script, step by step (`STEPS="up firstrun api e2e worker down"` by default; any
+   of them can be run on its own):
+   - `up`: starts `docker-compose.images.yml` (project `fb-affiliates-images`): an in-memory database,
+     the migrations, Mailpit, the simulators, web, tracker and Events API. Stop any development services
+     first: the images take ports 3100, 3200, 3300 and 4010, the database 5441 and Mailpit 8026 (SMTP 1026).
+   - `firstrun`: makes the first super admin with the image's own command
+     (`node apps/web/cli/create-admin.mjs`), then a browser test follows the invitation, sets a
+     password and two-step sign-in, and opens the dashboard and System health.
+   - `api`: every database and API test, against the images.
+   - `e2e`: every browser test.
+   - `worker`: starts the worker image and runs the `WITH_WORKER=1` tests against it.
+   - `logs`, `down`: the containers' logs; stop everything (the database goes with it).
+
+   After rebuilding any image, start again from `up`: the shared network runs on the tracker image,
+   so replacing one container can restart the network and the in-memory database under the others.
+
+   `TRACKER_DEV_LANDING=1` is set in that compose file only, so tests land on the stand-in website.
+   **Never set it in a deployment** (OPEN-ITEMS 6.37).
+4. **In CI** the `images` job does steps 2 and 3 on every run (`.github/workflows/ci.yml`). The first
+   run on GitHub waits for a remote and Funded Beyond's yes (OPEN-ITEMS 3.1, 1.47).
+
+**How to check it worked**
+
+- The script exits with 0 and prints no `FAILED` line (each failed command prints one).
+- `docker compose -p fb-affiliates-images ps`: every service `healthy`, and `migrate` exited 0 with
+  "All migrations have been successfully applied".
+- System health in the back office (`/admin/system`) shows the tracker, Events API and database as
+  working; the worker shows as not started until the worker step runs, then as working.
+
+**How to undo it**
+
+- `ENV_FILE=<settings file> TAG=<tag> STEPS=down scripts/test-images.sh` stops the containers and drops
+  the test database. Files the tests uploaded are in `.data/images/` (git-ignored); delete it if wanted.
+- A bad image is not used until it is deployed: tag the previous one again. Images are removed with
+  `docker image rm fb-affiliates-<name>:<tag>`.
+
+**Settings a production install needs** (names only; values in the secret store): the list in
+`.env.example`, with `DOCUMENT_STORAGE_DIR=/data/documents` and `CREATIVE_STORAGE_DIR=/data/creatives`
+on a persistent volume for the web image (the image sets both by default), and the security settings
+of [part 2](#2-security-settings-and-checks).
+
+---
+
+## 2. Security settings and checks
+
+Written by step 5.2. What each setting protects, and every public address with its limit and test,
+is in [SECURITY.md](SECURITY.md). Do this before the first real partner signs in, and again after
+any change to the HTTPS proxy, the CDN or the servers in front.
+
+**What to do, in this order**
+
+1. **Decide how the apps find the visitor's address**, and set it for the web app, the tracker and
+   the Events API (the same value for all three):
+   - behind a CDN that always overwrites a header (Cloudflare: `cf-connecting-ip`), and with the
+     servers reachable only through it: `TRUSTED_IP_HEADERS=<that header>`;
+   - behind your own proxies: `TRUSTED_PROXIES=<their address ranges>` (then `X-Forwarded-For` is read
+     only from them).
+
+   A production web server refuses to start without one of them: without it every visitor shares
+   one limit, and anyone could lock everybody out of sign-in.
+2. **Set the other settings the web server checks when it starts** (it names any that is missing
+   and stops):
+   - `BETTER_AUTH_URL` — the public https address of the app;
+   - `BETTER_AUTH_SECRET` — at least 32 random characters (`openssl rand -hex 32`), kept in the
+     secret store;
+   - `UPLOAD_SCAN=clamav` with `CLAMAV_HOST` and `CLAMAV_PORT` pointing at a ClamAV daemon that keeps
+     its signatures up to date (or `UPLOAD_SCAN=off` only if Funded Beyond decides so);
+   - leave `COOKIE_SECURE` and `STAFF_2FA_REQUIRED` unset: on a real address the server refuses
+     `false` for either.
+3. **Set up the HTTPS proxy in front** (Caddy, nginx, a load balancer or the CDN):
+   - TLS only; send `Strict-Transport-Security` (the web app adds it over https too);
+   - cap request bodies: **26 MB** only for `/api/admin/creatives*`, `/api/admin/competitions/*/picture`,
+     `/api/admin/marketplace/*picture`; **11 MB** for `/api/affiliate/compliance/documents` and
+     `/api/admin/affiliates/*/compliance/documents`; **1 MB** for the rest of the web app and the
+     Events API; **16 KB** for the tracker;
+   - let only the proxy itself call the tracker's `/_domains/check` (on-demand certificates); refuse it
+     from everywhere else;
+   - cache the public marketplace (`/partners*`, `/api/marketplace*`, `/sitemap.xml`, `/robots.txt`)
+     for a few minutes at the CDN;
+   - never set `TRACKER_DEV_LANDING` (it exists for the image tests only).
+4. **In the back office**, optionally limit staff to Funded Beyond's own network addresses (*Staff & roles ›
+   Where staff can work from*); it can be switched on only once step 1 is done.
+5. **Before each release** CI runs `node scripts/check-licenses.mjs` and
+   `pnpm audit --prod --audit-level high`; both must pass.
+
+**How to check it worked**
+
+- The web server's log has no line `not started, a setting is missing`; System health shows the app
+  as working.
+- `curl -sI https://<app address>/login` shows a `content-security-policy` with a `nonce-`,
+  `strict-transport-security`, `x-content-type-options: nosniff` and `x-frame-options: DENY`.
+  `curl -sI https://<tracker address>/t.js` shows `nosniff` and `DENY` too.
+- After signing in, the browser's cookies for the app are `__Secure-…`, `HttpOnly`, `Secure`,
+  `SameSite=Lax`.
+- **The address cannot be chosen from outside:** from one computer, try a wrong password 6 times,
+  each time with a different `X-Forwarded-For` header (`curl -H 'X-Forwarded-For: 203.0.113.<n>'`
+  on `/api/auth/sign-in/email`, with a test account). The sixth try must still get 429.
+- `curl https://<tracker address>/_domains/check?domain=x` from outside is refused by the proxy.
+- Upload the standard EICAR test file as a test partner's document: it is refused as not passing the
+  virus check, and nothing is kept. Stop ClamAV for a moment: uploads say to try again later.
+- A 20 MB banner uploads in the back office; a 2 MB body sent to `/api/auth/register` is refused by
+  the proxy.
+- The images hold no package with a licence we do not ship (prints nothing):
+  `docker run --rm --entrypoint sh fb-affiliates-web:<tag> -c 'find / -xdev \( -name sharp -o -name "lightningcss*" -o -name elkjs -o -name "libvips*" \) 2>/dev/null'`
+  (and the same for `api`, `tracker`, `connector`, `migrate`).
+- The access and limit tests pass against a staging install (with its own test data):
+  `TEST_BASE_URL=<staging address> npx vitest run --project api tests/api/access-matrix.test.ts tests/api/public-limits.test.ts tests/api/security.test.ts`
+  from `apps/web` (they need the staging database URL too, so run them only against staging).
+
+**How to undo it**
+
+- A setting: put back its previous value from the secret store and restart the app. If the server
+  then refuses to start, it names the setting: fix it rather than removing the check.
+- The proxy's body caps or the `/_domains/check` rule: restore the proxy's previous configuration
+  (keep it in version control beside the deployment).
+- A dependency override in `pnpm-workspace.yaml` (`effect`, `mysql2`, `domutils`): remove the line and
+  run `pnpm install`; `pnpm audit` will report the vulnerability again.
+- Picture resizing: it is off because sharp bundles LGPL code. Turning it back on (remove `sharp` from
+  `ignoredOptionalDependencies` and `images.unoptimized` from `apps/web/next.config.ts`) needs Funded
+  Beyond's yes for that licence.
+
+**Settings named in this part** (values only in the secret store): `TRUSTED_PROXIES`,
+`TRUSTED_IP_HEADERS`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `UPLOAD_SCAN`, `CLAMAV_HOST`,
+`CLAMAV_PORT`, `UPLOAD_SCAN_TIMEOUT_MS`, `COOKIE_SECURE`, `STAFF_2FA_REQUIRED`,
+`TRACKER_RATE_LIMIT_PER_MINUTE`, `TRACKER_VIEW_LIMIT_PER_MINUTE`, `API_RATE_LIMIT_PER_MINUTE`,
+`API_FAILED_REQUESTS_PER_MINUTE`, and `TRACKER_DEV_LANDING` (never in a deployment).
+
+---
+
+## 3. Capacity and what to do when a part is slow or down
+
+Written by step 5.3. Measured on one 8-core computer with Docker given 8 GB, the database filled to
+launch-plus-a-year size: 5,002 partners, 502,000 traders, 20,060,004 clicks (2.5–2.9 million a
+month by the end), 1.19 million platform events and 13.9 million rows of daily totals. The example
+targets (200 clicks a second, 50 platform events a second) are Funded Beyond's to confirm (open item
+1.47); what one server of each program carries is below, so the number of servers can be worked out
+from the confirmed figures.
+
+**What one server carries (measured)**
+
+| Part | Measured | Notes |
+|---|---|---|
+| Tracker | 200 clicks/s from one server: p50 24 ms, p95 475 ms, none dropped | about 93% of one core; 4 database queries a click |
+| Events API | about 20 events/s from one server; three reached 27.6/s with the computer full | about 95 ms of API time and 120 ms of database time an event: 50/s needs about 5 API cores and 6+ database cores (open item 5.131) |
+| Both at once (5 minutes) | 105 clicks/s and 19.6 events/s | 5,867 events, none missing, none twice; every click stored |
+| Daily totals, ordinary refresh (every `STATS_REFRESH_MINUTES`) | 0.2–21 s | 21 s while traffic is being driven |
+| Daily totals, nightly last 35 days (`STATS_REBUILD_HOUR_UTC`) | 13 min for 35 days (2.29 million rows), with traffic and the ordinary refresh going on | runs beside the other jobs (below) |
+| Daily totals, every day (a new install or a change of report time zone) | 64.5 min for 366 days, 13.9 million rows | month by month, each in its own transaction; reports stay readable |
+| Payment run | 246 s for 5,001 partners | one payment each |
+| Competition standings | 17.5 s for 5,001 entries (was 232 s) | reads only the sources its KPIs need |
+| Pages (one user, 176 GET pages) | every staff and partner page under 3 s for the biggest partner, except the staff dashboard for 12 months (8.9 s) | staff dashboard for 30 days 2.4 s (was 11.3 s); reports over a year about 2.8 s; the biggest partner's link analytics 2.1 s (was 9.7 s); partner links 0.7 s (was 38 s); a report's drill 0.19 s (was 110–190 s) |
+
+`clicks` is not split by month: at 20 million rows (13 GB) a click is still written in under a
+millisecond, and reports read the daily totals. Split it when a month reaches about 20 million clicks
+(open item 4.31).
+
+**What to do, in this order**
+
+1. **Size the servers** from the confirmed volumes and the table: a tracker per 150 clicks/s (keep a
+   quarter spare), an Events API server per 15 events/s, two of each at least so one can stop.
+   Give every server its own `INSTANCE_ID` (for example `web-a`, `web-b`); System health then shows
+   each one and says when one of them stops.
+2. **Size the database**: each server keeps up to 10 connections, so Postgres's `max_connections`
+   must be above 10 × the number of servers plus 10. Give it enough memory that the last two months
+   of `clicks` fit (about 2 GB a month at 2.5 million clicks); otherwise the nightly totals read from
+   disk (that is why they took minutes here).
+3. **Put creatives on shared storage** before a second web server: `FILE_STORAGE=s3` with its bucket
+   settings (part 6), or one volume both servers mount (open item 4.20).
+4. **Set the limits**: `API_RATE_LIMIT_PER_MINUTE` above the platform's peak per connector (6000 was
+   used here for 15–20 events/s); `REPORT_TOTALS_WORK_MEM` (default `128MB`) for the totals rebuild;
+   `STATS_REFRESH_MINUTES`, `STATS_REBUILD_HOUR_UTC` and `TIER_SETTLEMENT_MINUTES` at their defaults
+   unless the job table below says otherwise.
+5. **Run one worker.** The long jobs (daily totals and competitions) run beside the others, so a
+   20-minute rebuild no longer holds up emails, payouts or the retry of waiting events. Do not run
+   two workers.
+6. **Before launch, measure staging the same way** (the tools below), and write the numbers into
+   this table.
+
+**How to check it worked**
+
+- Fill a staging database (never production): `psql -f scripts/load/fill.sql` with its variables
+  for the sizes, then `npx tsx scripts/load/setup.ts` from `apps/web` (a connector key and the
+  biggest partner). `scripts/load/empty.sql` removes it all.
+- Drive it: `TRACKER_URL=<tracker 1>,<tracker 2> API_URL=<api> node scripts/load/drive.mjs --seconds 300 --clicks 200 --events 50 --connector <key file> --out run.json`.
+  It reuses connections as a load balancer does (`--sockets`); events that get no answer or a 5xx are
+  sent again with the same IDs for `--retry-for` seconds, as the platform would.
+- Count: `npx tsx scripts/load/check.ts run.json` from `apps/web`. `events_missing`,
+  `events_stored_twice` and `commissions_doubled` must be 0, and `clicks_stored` equal
+  `clicks_with_click_id`.
+- Pages: `LOAD_OUT=pages.json npx vitest run --project load tests/load/pages.test.ts` times every
+  GET page for staff and the biggest partner; jobs:
+  `npx vitest run --project load tests/load/jobs.test.ts` (with `LOAD_FULL_REBUILD=1` also the
+  hour-long rebuild of every day). `npx tsx scripts/load/sources.ts` times each source of the totals
+  for one month, `npx tsx scripts/load/standings.ts <competition id>` one competition's standings, and
+  `npx tsx scripts/load/health.ts` prints what System health says.
+- In the browser: `LOAD_WALK=1 npx playwright test tests/e2e/capacity.spec.ts`.
+
+**When a part is slow or down**
+
+Each of these was stopped on purpose under traffic (100 clicks/s and 15 events/s, or 50 and 5) and
+started again; after each, nothing was missing or counted twice.
+
+| Stopped | What happens | What monitoring says | What to do |
+|---|---|---|---|
+| One tracker of two | the load balancer sends clicks to the other; none lost | after 3 minutes System health shows "Tracker: 1 of 2 servers stopped answering", an incident is opened and staff are told; closed by itself when it answers again | start it again; nothing to replay |
+| The worker | emails, payouts, the retry of waiting events and the totals wait; nothing is lost | after 3 minutes "Worker: stopped answering", staff told | start it; it catches up by itself (waiting events at about 120 a minute, 500 a round) |
+| One web server of two | the other answers | after 3 minutes "Web app: 1 of 2 servers stopped answering" | start it again |
+| The database (2 and 4½ minutes) | the tracker still sends visitors to the landing page with the partner's code in the link, but those clicks are not counted (12,810 of 48,000 in the 2 minutes; open item 5.132); the Events API answers 500 and the platform sends again: every event was stored once; programs reconnect by themselves | after 3 missed checks a minute apart the web app emails staff "Database: does not answer since …", then "Database: answers again" (each web server sends its own copy, open item 5.133); job results from the outage are written when it is back | bring the database back; then check System health is green and that the platform's sender has retried (the Events API's backlog clears in a few minutes) |
+
+**How to undo it**
+
+- More servers: stop the added ones with a normal stop (SIGTERM, as an orchestrator does): a server
+  stopped that way says so and is not reported as lost; one that vanishes without it is reported
+  for a day.
+- A setting: put back its previous value and restart the program.
+- The 0055 indexes (step 5.3): `migrate deploy` added them; dropping them makes the pages and jobs
+  above slow again, so undo only by restoring the previous release with its database backup.
+- Test data: `psql -f scripts/load/empty.sql` on the staging database.
+
+**Settings named in this part** (values only in the secret store or the deployment): `INSTANCE_ID`,
+`FILE_STORAGE`, `API_RATE_LIMIT_PER_MINUTE`, `REPORT_TOTALS_WORK_MEM`, `STATS_REFRESH_MINUTES`,
+`STATS_REBUILD_HOUR_UTC`, `TIER_SETTLEMENT_MINUTES`, `CONNECTOR_TICK_SECONDS`, `SYSTEM_ALERTS`.
+
+
+## 4. Backups, restore, monitoring and alerts
+
+Written by step 5.4. Every setting named here is in [`DEPLOY.md`](DEPLOY.md), with what it does and
+when a program refuses to start because of it.
+
+**What is backed up, and how**
+
+- **The database, to any moment.** The database copies every finished part of its change log
+  (WAL) into the backups within a minute (`archive_timeout=60`), even when little is written. Once a
+  night (`BACKUP_HOUR_UTC`, default 01:00 UTC) the `backup` service makes a full copy
+  (`pg_basebackup`). Together they bring the database back to any moment since the oldest full copy
+  kept (`BACKUP_KEEP_DAYS`, default 14), or to a named restore point.
+- **The documents and the creatives**, with that night's full copy (one archive per night). The
+  documents are already encrypted.
+- **Away from the server:** after each full copy and every `BACKUP_COPY_MINUTES` (default 5)
+  the service runs `BACKUP_COPY_COMMAND`, which copies the backups folder to storage elsewhere.
+  Until that is set, System health warns that the backups are on this server only.
+- Postgres's own tools only (in the `postgres:17-alpine` image): `deploy/backup/backup.sh`,
+  `deploy/backup/restore.sh`, and the overlay `deploy/backup/docker-compose.backup.yml`, which turns
+  the copying on for the `db` service and adds the `backup` and `restore` services.
+- **With a database provider that keeps its own backups** with point-in-time recovery (a managed
+  Postgres): set `DATABASE_BACKUPS=managed`. Restoring the database then follows the provider's
+  steps, and the `backup` service copies only the files. System health watches only that copy.
+
+**Measured (step 5.4)**
+
+Measured on a tenth of launch-plus-a-year: 1.45 GB of database, 2,000,000 clicks, 122,396 platform
+events, 27,434 commissions and 501 payments. It was filled with `scripts/load/fill.sql`, then
+driven through the Events API (2,700 and then 1,800 sales) with a payment run between.
+
+| What | Time | Notes |
+|---|---|---|
+| Nightly full copy | 58 s | 362 MB (about 4 to 1); the files archive with it |
+| Change log while 15 sales a second came in | each part copied within a minute | 9 minutes of it: 65 parts, 179 MB compressed; no failures |
+| Copy away (to another volume, standing in for storage elsewhere) | 6 s for 541 MB | a real network is slower: about 1 minute at 10 MB/s |
+| Drill restore onto an empty server, to restore point 1 (before the payment run) | 51–55 s until open | unpack 15–16 s, replay of the change log 29–31 s |
+| The same to restore point 2 (after the payment run) | 55 s | 501 payments back, each one checked |
+| The same to the last moment copied | 60 s | the 1,800 later sales back too |
+| **Real server: fetch the backups back, restore onto its empty volumes, start its database** | **69 s** | fetch 5–7 s, restore 60 s, the database service up 2–3 s; backups on again straight away (new timeline 2), the next full copy 73 s |
+| Checking the money after each restore | 16–170 s | the same counts and sums as before, and every nightly check passed (two-sided entries, balances, commissions, payments, daily totals) |
+
+**The time written down:** with the backups fetched from storage elsewhere, the database is open
+again **within 1 hour** and the money is checked **within 1½ hours** of starting. **At most 6
+minutes of changes are lost** when the whole server is lost: the change log is copied within a
+minute and copied away every 5 minutes. At most 1 minute is lost when the server's disk survives.
+
+At full size, about 22 GB, the parts grow as follows:
+- unpacking grows with the database, to about 4 minutes;
+- fetching grows with the network, about 9 minutes for 5.5 GB at 10 MB/s;
+- the replay grows with the changes since the last full copy. It ran at about 30 MB/s here, so a
+  day's change log of 20–40 GB takes about 11–22 minutes;
+- the money check takes a few minutes.
+
+These targets are examples for Funded Beyond to confirm (open item 1.51). The test is repeated at
+full size on staging before launch (part 8).
+
+**What to do, in this order**
+
+1. **Choose where the backups go, with Funded Beyond's yes.** Pick a storage service in another
+   provider or region than the servers. Turn on versioning or object lock there, so that someone on
+   the server cannot delete the copies already made.
+   - Encrypt on the way. The full copy is not encrypted, except for the fields that are always
+     encrypted (payout details, documents, connector credentials).
+   - Set `BACKUP_COPY_COMMAND` to the tool's command, e.g. `restic backup /backups` (restic
+     encrypts), or `rclone sync /backups <remote>:` with an encrypting remote.
+   - The tool and its own secrets go into the `backup` service: add the tool to an image built on
+     `postgres:17-alpine`. The tool and the storage are open item 1.50.
+   - Or, with a managed database, set `DATABASE_BACKUPS=managed`, and the command copies only the
+     files.
+2. **Keep the secrets apart from the backups.** These go into a password manager or secret store
+   that two people can open, never into the backup storage:
+   - `DATA_ENCRYPTION_KEYS` (without it a restored database cannot read payout details, documents
+     or connector credentials);
+   - `BETTER_AUTH_SECRET`, `IP_HASH_SECRET` and `LEAD_HASH_SECRET`, the VAPID keys, and the
+     database password.
+3. **Turn the backups on:**
+   `docker compose -f docker-compose.yml -f deploy/backup/docker-compose.backup.yml up -d`.
+   The database restarts once, now copying its change log, and the `backup` service makes its first
+   full copy straight away.
+   - For a database created before this overlay, allow the `backup` service to copy it, once:
+     `docker compose -f docker-compose.yml -f deploy/backup/docker-compose.backup.yml exec db sh /scripts/allow-replication.sh`.
+   - On another Postgres, the user in `DATABASE_URL` needs `REPLICATION`
+     (`ALTER ROLE fb REPLICATION`).
+4. **Before every release and every risky change**, make a full copy and mark the moment:
+   - `docker compose ... exec backup sh /scripts/backup.sh now`;
+   - `psql -c "select pg_create_restore_point('before-<release>')"`.
+   - This covers migration 0013 on a database that held Refferq data (open item 3.9). The restore
+     can then go back to exactly `name:before-<release>`.
+5. **Set up the outside watch and the alerts** (below), and choose how long old data is kept
+   (below).
+6. **Every three months, restore onto an empty test server** (*How to check it worked*), and write
+   the times into the table above.
+
+**How to check it worked**
+
+- System health → **Backups**:
+  - "Backups: the database's change log" shows "Copied up to 1 minute ago".
+  - "Backups: the nightly full copy" shows "Made … ago (size), and copied away".
+  - If the change log is not being copied, if copying fails, if the nightly copy is late (26
+    hours) or failed, or if it stays on this server, the line turns red or amber. Staff who may see
+    System health are told (below).
+- `docker compose ... exec backup sh /scripts/backup.sh list` lists the full copies, the files
+  archives and the number of change-log parts.
+- **The restore drill** runs on a separate empty server and never touches production or its
+  backup storage:
+  1. Fetch the backups into a volume (`fb-backups` here) with the reverse of `BACKUP_COPY_COMMAND`
+     (read-only access is enough).
+  2. Run:
+     `docker run -d --name restore-drill -p 127.0.0.1:5433:5432 -v restore-data:/var/lib/postgresql/data -v fb-backups:/backups:ro -v <repo>/deploy/backup:/scripts:ro -e RESTORE_TO=latest postgres:17-alpine sh /scripts/restore.sh`
+     - `RESTORE_TO` takes `latest`, a moment (`"2026-12-25 05:54:00+00"`) or `name:<restore point>`.
+     - The drill server does not copy its own change log anywhere.
+  3. When `docker logs restore-drill` shows "ready to accept connections" after "redo done", run
+     `DATABASE_URL=<drill> npx tsx scripts/ops/money.ts check` from `apps/web`. Every line must say
+     "ok", and it exits 0.
+  4. To check that nothing is missing, take a fingerprint on a quiet server before the copy
+     (`money.ts fingerprint > before.json`, the counts and sums of the money tables per brand). Make
+     a restore point at the same moment, restore to it, and run `money.ts check before.json`. It
+     prints any count or sum that differs.
+  5. Write the times into the table above, then remove the drill container and its volume.
+
+**When a restore is needed**
+
+1. **Stop the programs** (web, tracker, Events API, worker) so nothing writes.
+   - If only the data is wrong (a bad release, a mistaken change), choose the moment just before
+     it: `RESTORE_TO=name:before-<release>`, or a time from the audit log.
+   - Keep the old server and its volumes until the new one is checked: the restore only writes onto
+     empty volumes and refuses any other.
+2. **A new server, or empty volumes**, with the same settings from the secret store and the same
+   `DATA_ENCRYPTION_KEYS`.
+3. **Fetch the backups back into its `backups` volume:**
+   `docker compose -f docker-compose.yml -f deploy/backup/docker-compose.backup.yml run --rm --no-deps --entrypoint sh backup -c "<the reverse of BACKUP_COPY_COMMAND>"`.
+4. **Restore:**
+   `RESTORE_TO=latest docker compose -f docker-compose.yml -f deploy/backup/docker-compose.backup.yml --profile restore run --rm restore`.
+   - It unpacks the newest full copy made before that moment, replays the change log to it, and
+     puts the documents and creatives back.
+   - It files the new timeline's history file with the backups, stops the database cleanly, and
+     ends with "done in …s". It gives up after `RESTORE_WAIT_MINUTES` (default 240).
+5. **Start everything as usual:** `docker compose -f docker-compose.yml -f deploy/backup/docker-compose.backup.yml up -d`.
+   The database copies its change log again (as timeline 2). Then make a full copy at once:
+   `... exec backup sh /scripts/backup.sh now`.
+6. **Check:**
+   - `npx tsx scripts/ops/money.ts check` must pass;
+   - System health is green;
+   - a staff page and a partner page open.
+   - If the moment chosen was earlier than the loss, start a full re-read of the trading platform
+     (the worker does one nightly at `CONNECTOR_FULL_SYNC_HOUR_UTC`). Sales made after that moment
+     are then read again from the platform.
+
+**Logs, traces and metrics (open item 1.31)**
+
+- **Logs:** every program writes JSON lines to standard output, without personal data. The server
+  or the hosting service collects them, for example with `docker logs` or the provider's log
+  service. `LOG_LEVEL` sets how much (default `info`).
+- **Traces and metrics:** set `OTEL_EXPORTER_OTLP_ENDPOINT` to an OpenTelemetry collector, a hosted
+  one or one of our own, chosen with Funded Beyond's yes. Put its key in `OTEL_EXPORTER_OTLP_HEADERS`.
+  - Nothing is sent without the endpoint.
+  - `OTEL_TRACES_SAMPLER_ARG` sets the share of traces sent, and `DEPLOYMENT_ENVIRONMENT` names
+    staging or production.
+  - They are for finding slow parts; the system works without them.
+
+**The outside watch (open item 3.54)**
+
+An outside uptime service checks every minute, from two places or more:
+- `https://<app>/api/health` (the web app, 200 when its database answers);
+- `https://<tracker>/health`;
+- `https://<events api>/health`;
+- and that the certificates are not about to expire.
+
+After two or three failures it tells the people on call by SMS or phone, as well as by email.
+
+It sees what System health cannot: the whole site down, the address or the proxy broken, or the
+mail server gone, which is how System health itself tells staff.
+
+The proxy in front of the web app must let event streams through for `/api/affiliate/live` and
+`/api/admin/live`: no buffering, and a read timeout over 30 seconds (open item 3.57).
+
+**Who is told about what (open item 3.56)**
+
+| What happens | Who is told, and how |
+|---|---|
+| A part stops or falls behind (a server, the worker, a job), the backups fail or are late, or the nightly money check finds a difference | System health opens an incident and tells the staff whose role may "See System health": the bell, push, email, and the Slack or Discord channels set up for system alerts (Integrations). The incident closes itself, and they are told, when the part is well again |
+| The database does not answer | the web app tells the same staff and channels without the database (the last list it read), then again when it answers |
+| The whole site, the server or its mail is down | only the outside watch, to the people on call |
+| A program refuses to start (a setting) | its log says why, one line per setting; the orchestrator and the outside watch see that it is not running |
+
+To add people, give their role "See System health" (Staff & roles). To add a channel, connect Slack
+or Discord under Integrations and choose system alerts.
+
+**How long data is kept**
+
+| Data | Kept |
+|---|---|
+| The audit log | for ever: nothing may change or delete it (a database trigger), not even the app |
+| Money: commissions, the books, payments | for ever |
+| Clicks, banner views, platform events, emails, postback and webhook deliveries, notifications | for ever, for now; how long is Funded Beyond's decision (open item 1.52) |
+| Calls to the public API (usage log) | 90 days |
+| Slack and Discord alert messages | 30 days |
+| Records of servers that stopped answering | 30 days |
+| Passed nightly money checks | 400 days; failed ones for ever |
+| Leads' names, emails and phones | the brand's lead setting (erased after it) |
+| Full copies in the backups | `BACKUP_KEEP_DAYS` here; elsewhere by the storage's own rules |
+
+If Funded Beyond decides to keep the audit log for a limited time only (open item 3.14), a database
+administrator removes the old rows once a year:
+1. Make a full copy first.
+2. In one transaction, as the table's owner:
+   `BEGIN; ALTER TABLE audit_logs DISABLE TRIGGER audit_logs_append_only; DELETE FROM audit_logs WHERE created_at < now() - interval '<N> years'; ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_append_only; COMMIT;`
+3. Write down who did it and when.
+
+The trigger is back on at the end of the transaction, even if something fails half way.
+
+**How to undo it**
+
+- **The backups:** start without the overlay (`docker compose up -d`). The database restarts
+  without copying its change log, and the backups made so far stay in the volume and in storage
+  elsewhere. In production System health then says the backups are missing, as it should.
+- **A restore that went wrong:** the old server and its volumes are untouched. Start the old server
+  again, or empty the new volumes (`docker compose ... down -v` on the new server only) and restore
+  again.
+- **Deleted audit rows** come back only from a backup made before the deletion (a drill restore to
+  that moment, and copying the rows across).
+
+**Settings named in this part:**
+- the backups: `DATABASE_BACKUPS`, `BACKUP_DIR`, `BACKUP_FILES`, `BACKUP_KEEP_DAYS`,
+  `BACKUP_HOUR_UTC`, `BACKUP_COPY_COMMAND`, `BACKUP_COPY_MINUTES`;
+- the restore: `RESTORE_TO`, `RESTORE_FILES_TO`, `RESTORE_THEN`, `RESTORE_WAIT_MINUTES`;
+- the secrets kept apart: `DATA_ENCRYPTION_KEYS`;
+- monitoring: `LOG_LEVEL`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`,
+  `OTEL_TRACES_SAMPLER_ARG`, `DEPLOYMENT_ENVIRONMENT`, `SYSTEM_ALERTS`;
+- the worker: `CONNECTOR_FULL_SYNC_HOUR_UTC`.
+
+---
+
+## 8. Launch setup and acceptance
+
+### A. Deploying staging and production (Coolify)
+
+Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](DEPLOY.md).
+
+**What runs where**
+
+| | Staging | Production |
+|---|---|---|
+| Portal and back office (`web`) | `https://affiliates-staging.fundedbeyond.com` | `https://affiliates.fundedbeyond.com` |
+| Tracking links (`tracker`) | `https://go-staging.fundedbeyond.com` | `https://go.fundedbeyond.com` |
+| Events API and webhooks (`api`) | `https://affiliates-api-staging.fundedbeyond.com` | `https://affiliates-api.fundedbeyond.com` |
+| Images | `IMAGE_TAG=main`: the latest commit that passed CI | `IMAGE_TAG=<commit>`: one tested commit, changed on purpose |
+| Email | only to `EMAIL_ONLY_TO` (`@fundedbeyond.com`) | to everyone |
+| Virus scanner | off (`UPLOAD_SCAN=off`, `CLAMAV_REPLICAS=0`) | on (`clamav`, about 3 GB) |
+| Memory limits | about 6 GB in all | about 12 GB in all, with the scanner |
+
+- **One server** (Funded Beyond's KVM 8: 8 cores, 32 GB, 400 GB disk) runs both, next to the LMS
+  (its own staging and production). Coolify runs each environment as its own resource, from
+  `deploy/coolify/docker-compose.yml`, with its own database, files, backups and secrets. Nothing of
+  the LMS is touched.
+- **The addresses are one level below `fundedbeyond.com`** (`affiliates-staging`, not
+  `affiliates.staging`), so Cloudflare's free certificate covers them. The tracking name has no
+  "track", "affiliate" or "click" in it: ad blockers block those.
+- **The images** are built and tested by CI (`.github/workflows/ci.yml`, job `images`), and only
+  then published to GitHub's registry as `ghcr.io/<owner>/fb-affiliates-{migrate,web,tracker,api,connector,postgres}`,
+  tagged with the commit and `main`. The server builds nothing. One web image serves every
+  environment: the addresses are read when it starts (`APP_URL` → `BETTER_AUTH_URL`, `TRACKER_URL`,
+  `API_URL`).
+- **Limits of one shared server.** If the server fails, the LMS, staging and production stop
+  together; the backups copied away (part 4) are what bring production back on another server. The
+  full-size load test (part 3, 5 or 6 cores at 50 sales a second) and full-size restore drills
+  are **never run on this server once production is live**: rent a server for a few hours instead.
+  If the volumes grow past what part 3 measured, production's database moves to a server of its own.
+
+**What Funded Beyond does (once)**
+
+1. **GitHub:** the repository (public for now, private later), with Actions on. The images it
+   publishes must be readable by the server: make the packages public (Packages → package settings),
+   or give Coolify a registry login with a token that can only read packages.
+2. **Cloudflare:** the DNS records below, and its settings.
+3. **Coolify:** two resources (staging first). The settings and secrets are typed into Coolify,
+   never into chat, a document or the repository.
+4. **Email:** one account at each free service (Brevo, Mailjet, SMTP2GO, Resend: **one account per
+   service**, several accounts at one service break its terms), the sending domain
+   `mail.fundedbeyond.com` verified at each, and their sign-ins typed into Admin → Email services.
+5. **Backups away:** a Cloudflare R2 bucket and a key for that bucket only (open item 1.50).
+6. **Outside watch:** a Better Stack (or UptimeRobot) account, free plan.
+
+**In order (staging first; production the same way with `production.env`)**
+
+1. **Look at the server first, changing nothing:** `nproc; free -h; df -h /; docker stats
+   --no-stream`, and how the LMS is reached (`ss -tlnp`, Coolify's proxy). Write down what the LMS
+   uses. Staging and production together need about 18 GB of memory at their limits and, at full
+   size, about 100 GB of disk (the database and 14 days of backups); with less free, lower the
+   limits in `staging.env`.
+2. **Push to `main`; CI passes;** the job `images` ends with *Published
+   ghcr.io/<owner>/fb-affiliates-*:<commit>*.
+3. **Cloudflare DNS:** for each of the three names, an `A` record to the server's address,
+   **proxied** (orange cloud). SSL/TLS: **Full (strict)**; Always Use HTTPS; minimum TLS 1.2.
+   Caching: a cache rule that **bypasses** the cache for `go-staging`, `affiliates-api-staging` and
+   everything on `affiliates-staging` except `/_next/static/*` and `/cr/*` (a tracking link's
+   redirect, the API and signed-in pages must never be served from the cache).
+4. **Coolify:** New resource → Public repository → this repository, branch `main`, build pack
+   *Docker Compose*, file `/deploy/coolify/docker-compose.yml`. Then:
+   - Domains: `web` → `https://affiliates-staging.fundedbeyond.com:3000`, `tracker` →
+     `https://go-staging.fundedbeyond.com:3200`, `api` → `https://affiliates-api-staging.fundedbeyond.com:3300`
+     (the port after the name only tells Coolify's proxy which port inside; visitors use 443).
+   - Environment variables (Developer view): the lines of `deploy/coolify/staging.env`, with
+     `<owner>` replaced. Coolify makes `SERVICE_PASSWORD_64_POSTGRES`, `SERVICE_REALBASE64_32_DATAKEY`
+     and the `SERVICE_HEX_64_*` secrets itself, once, and keeps them.
+   - **Copy the database password and the data key into the password manager now** (the key is
+     `DATA_ENCRYPTION_KEYS`, `k1:` and the data key): without them the backups cannot be read
+     (part 4).
+   - Deploy. `migrate` runs and stops (that is right); the others turn healthy.
+5. **Only Cloudflare reaches the web ports.** The programs read the visitor's address from
+   Cloudflare's header (`TRUSTED_IP_HEADERS=cf-connecting-ip`); anybody reaching the server
+   directly could make that header up. Choose one, after checking the LMS is also behind Cloudflare:
+   - **A Cloudflare Tunnel** (Coolify supports it): ports 80 and 443 closed to the internet.
+   - **A firewall rule** that lets 80 and 443 in only from [Cloudflare's addresses](https://www.cloudflare.com/ips/).
+     Docker's published ports pass by `ufw`: the rule goes in iptables' `DOCKER-USER` chain.
+   Check: `curl -k --resolve affiliates-staging.fundedbeyond.com:443:<server address> https://affiliates-staging.fundedbeyond.com/api/health`
+   from outside must **fail**, and the same through Cloudflare (without `--resolve`) answers `ok`.
+6. **The first admin**, from Coolify's terminal on the `web` container:
+   `node apps/web/cli/create-admin.mjs --email <their email> --name "<name>" --print-link`. They
+   open the link, choose a password and turn on two-step sign-in.
+7. **Email services:** Admin → Email services → Add a service, for each account, in the order to
+   use them; *Send test email* on each, then switch it on. Each service's domain page gives its DNS
+   records for `mail.fundedbeyond.com` (DKIM, and its SPF include or return path): add exactly those
+   in Cloudflare, **not proxied**. One SPF record only, with at most 10 lookups in all. Add a DMARC
+   record (`_dmarc.mail.fundedbeyond.com`, `v=DMARC1; p=none; rua=mailto:<a mailbox>` to start).
+   Set the brand's sender in Admin → Brands to the address the services verified.
+8. **The outside watch:** in Better Stack, a monitor for each address, every 3 minutes, expecting
+   200: `https://affiliates-staging.fundedbeyond.com/api/health`,
+   `https://go-staging.fundedbeyond.com/health`, `https://affiliates-api-staging.fundedbeyond.com/health`;
+   certificate expiry warned 14 days before; alerts to the team's email and the phone app (or
+   Telegram or Discord). It tells what System health cannot: that the whole site or server is down.
+9. **Backups away** (when the R2 bucket exists, open item 1.50): set `RESTIC_REPOSITORY`,
+   `RESTIC_PASSWORD`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` and
+   `BACKUP_COPY_COMMAND` (in `production.env`); once, from the `backup` container: `restic init`.
+   Then System health's backups card turns green (*and copied away*).
+
+**How to check it worked**
+
+- Every service is healthy in Coolify, and `migrate` exited with 0.
+- The three `/health` addresses answer through Cloudflare, with a valid certificate.
+- The admin signs in with two steps; Admin → System health is green apart from what is not set up
+  yet, and says so (email services, backups away).
+- *Send test email* arrives from each service; on staging an email to an address outside
+  `EMAIL_ONLY_TO` is in the email log as not sent, with the reason.
+- A partner link on `go-staging` sends the visitor on (302), and the click shows in the reports.
+- A tracking-link visit from the outside watch's country shows that country (Cloudflare's header
+  reached the tracker).
+
+**A release (production)**
+
+1. The commit has passed CI and has been on staging (`main`) without problems.
+2. A full copy first (part 4: `backup.sh now` in the `backup` container).
+3. In the production resource set `IMAGE_TAG=<commit>`; Redeploy. `migrate` applies the new
+   migrations before the programs start.
+
+**How to undo it**
+
+- **A release:** set `IMAGE_TAG` back to the previous commit and Redeploy. Migrations only go
+  forward: if the release had a migration, either the old commit still works with it (most do:
+  they add), or restore the copy made before the release (part 4).
+- **The email services:** switch a service off (or remove it); with none on, the server's own
+  `SMTP_*` settings send.
+- **Staging:** delete the resource in Coolify with its volumes; DNS records and the watch removed.
+  Production is a different resource and is not touched.
+- **The firewall or tunnel:** remove the rule (or the tunnel's route) and the server answers
+  everyone again; then the visitor's address can be made up, so do it only for a moment.
+
+**Settings named in this part:** `IMAGE_PREFIX`, `IMAGE_TAG`, `APP_URL`, `TRACKER_URL`, `API_URL`,
+`DEPLOYMENT_ENVIRONMENT`, `TRACKER_COOKIE_DOMAIN`, `TRACKER_DEFAULT_LANDING_URL`, `EMAIL_FROM`,
+`EMAIL_SERVICES`, `EMAIL_ONLY_TO`, `UPLOAD_SCAN`, `CLAMAV_REPLICAS`, `DB_MEMORY`,
+`DB_SHARED_BUFFERS`, `DB_EFFECTIVE_CACHE_SIZE`, `DB_MAX_CONNECTIONS`, `WEB_MEMORY`, `WORKER_MEMORY`,
+`TRACKER_MEMORY`, `API_MEMORY`, `BACKUP_KEEP_DAYS`, `BACKUP_COPY_COMMAND`, `RESTIC_REPOSITORY`,
+`RESTIC_PASSWORD`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `TRUSTED_IP_HEADERS`,
+`SIGNUP_COUNTRY_HEADER`, `TRACKER_COUNTRY_HEADER`, and the secrets Coolify makes:
+`SERVICE_PASSWORD_64_POSTGRES`, `SERVICE_REALBASE64_32_DATAKEY`, `SERVICE_HEX_64_AUTHSECRET`,
+`SERVICE_HEX_64_IPHASH`, `SERVICE_HEX_64_LEADHASH`.
+
+### B. The launch check and acceptance
+
+To come (step 5.8): the launch check on the System page, the staff guides and partner help pages,
+and the acceptance script.

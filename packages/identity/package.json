@@ -1,0 +1,22 @@
+{
+  "name": "@fb/identity",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Identity providers (Sumsub first): check partners behind one adapter (ONB-5)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fb/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "@fb/mail",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "System emails (SPEC COMM-1): the transport, the branded templates and the outbox the worker delivers",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:api": "vitest run --project api",
+    "vapid-keys": "node scripts/vapid-keys.mjs"
+  },
+  "dependencies": {
+    "@fb/db": "workspace:*",
+    "@fb/i18n": "workspace:*",
+    "@fb/shared": "workspace:*",
+    "@fb/telemetry": "workspace:*",
+    "nodemailer": "^10.6.3",
+    "resend": "^6.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/nodemailer": "^8.0.2",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@fb/platforms",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Trading-platform adapters (Match-Trader, Events API, ...): registration hand-off and event mapping",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

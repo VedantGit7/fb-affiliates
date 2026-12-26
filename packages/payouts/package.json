@@ -1,0 +1,22 @@
+{
+  "name": "@fb/payouts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Payout providers (PayPal Payouts, Wise, NOWPayments): pay partners straight from the system (FIN-9)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fb/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

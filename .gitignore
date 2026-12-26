@@ -7,12 +7,14 @@ node_modules
 /coverage
 
 # Next.js
-/.next/
+.next/
 /out/
 
 # Production
 /build
 /dist
+dist/
+dist-cli/
 
 # Environment Variables
 .env
@@ -55,3 +57,12 @@ logs
 
 # Scripts
 /scripts/
+# Monorepo
+.turbo
+**/generated/prisma
+local.env
+test-results/
+playwright-report/
+
+# Encrypted partner documents in development (DOCUMENT_STORAGE_DIR)
+.data/

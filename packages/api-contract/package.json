@@ -1,0 +1,27 @@
+{
+  "name": "@fb/api-contract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The public API's routes and schemas (API-1): the web app serves them, the OpenAPI document and the SDK's types are generated from them",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate:sdk": "tsx src/generate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fb/shared": "workspace:*",
+    "@hono/zod-openapi": "1.6.4",
+    "hono": "^4.13.26",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "^4.23.15",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

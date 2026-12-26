@@ -1,0 +1,25 @@
+{
+  "name": "@fb/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Languages of the partner portal, emails and Telegram bot: the translator and the translation files",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "extract": "node scripts/extract.ts"
+  },
+  "dependencies": {
+    "intl-messageformat": "^11.0.0"
+  },
+  "devDependencies": {
+    "@formatjs/icu-messageformat-parser": "^3.5.23",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

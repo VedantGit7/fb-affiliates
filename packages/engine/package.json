@@ -1,0 +1,27 @@
+{
+  "name": "@fb/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Commission engine: plans, qualification, CPA and RevShare, hold, reversals and clawbacks (SPEC COM)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fb/db": "workspace:*",
+    "@fb/identity": "workspace:*",
+    "@fb/payouts": "workspace:*",
+    "@fb/shared": "workspace:*",
+    "@fb/telemetry": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

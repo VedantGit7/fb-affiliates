@@ -1,0 +1,29 @@
+{
+  "name": "@fb/ingest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "One pipeline for every platform event: store once, attribute, convert currency, hand to the commission engine (SPEC EVT)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:api": "vitest run --project api"
+  },
+  "dependencies": {
+    "@fb/db": "workspace:*",
+    "@fb/engine": "workspace:*",
+    "@fb/i18n": "workspace:*",
+    "@fb/mail": "workspace:*",
+    "@fb/platforms": "workspace:*",
+    "@fb/shared": "workspace:*",
+    "@fb/telemetry": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
