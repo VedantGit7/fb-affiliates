@@ -27,6 +27,8 @@ Steps 5.5–5.7 wait for the Match-Trader sandbox (expected 2026-12-28). Funded 
 - **Fixed:** a production build refused to send to a local mail catcher (STARTTLS required); TLS is now required for every host but this machine's.
 - **The Coolify file run locally** (a stand-in for Coolify: the six images built from this tree, the file with Coolify's own keys and the virus scanner taken out, ports on this machine, made-up secrets in the scratchpad): from empty volumes `migrate` applied all 56 migrations and exited 0; web, tracker and API turned healthy; the first admin was created with `create-admin.mjs --print-link`, the invitation arrived in the mail catcher (allowed by `EMAIL_ONLY_TO`), the admin set a password and turned on two-step sign-in; System health showed everything working, the change log copied and the first nightly copy made; Program Settings showed the tracker's address from the server's settings. Pages fit at 800 px and phone width. **Fixed:** the backup service started before the migrations and logged a missing table once; it now waits for them. Removed afterwards with its volumes.
 
+**Published** with Funded Beyond's yes: the public repository `github.com/VedantGit7/fb-affiliates` (branch `main`, on top of Refferq's history), after a last scan of every file.
+
 **Still open** (OPEN-ITEMS 1.53–1.56, 3.67–3.69, 5.143–5.146, 6.44–6.45): the repository, Coolify resources, DNS and server look from Funded Beyond; the email accounts and the outside watch; checks only the real Coolify can do; staging redeployed by hand for now.
 
 ---

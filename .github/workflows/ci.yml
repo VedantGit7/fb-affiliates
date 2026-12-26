@@ -173,6 +173,9 @@ jobs:
           DATABASE_URL: postgresql://ci:ci@localhost:5441/ci
       - name: Build the packages the tests import (the SDK, the MCP server)
         run: pnpm build
+        env:
+          # Prisma's config reads it even to make the client (no database is opened)
+          DATABASE_URL: postgresql://ci:ci@localhost:5441/ci
       - name: Settings and random secrets for this run only
         run: |
           {

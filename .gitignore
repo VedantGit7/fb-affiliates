@@ -55,8 +55,6 @@ logs
 # Copilot
 .github/copilot-instructions.md
 
-# Scripts
-/scripts/
 # Monorepo
 .turbo
 **/generated/prisma
