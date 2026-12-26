@@ -10,7 +10,7 @@
  *
  * Run from the repository root: node scripts/check-dockerfiles.mjs (CI runs it in the check job).
  */
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = process.cwd();
@@ -50,12 +50,15 @@ for (const [name, p] of pkgs) {
   const file = join(root, p.dir, 'Dockerfile');
   if (!existsSync(file)) continue;
   const text = readFileSync(file, 'utf8');
-  const copied = new Set([...text.matchAll(/^COPY\s+(?:--\S+\s+)*(\S+)/gm)].map((m) => m[1].replace(/\/$/, '')));
+  const copied = new Set(
+    [...text.matchAll(/^COPY\s+(?:--\S+\s+)*(\S+)/gm)].map((m) => m[1].replace(/\/$/, '')),
+  );
   const fullInstall = /pnpm install --frozen-lockfile\s*$/m.test(text);
   const manifests = fullInstall ? new Set(pkgs.keys()) : closure(name, true);
   for (const n of manifests) {
     const dir = pkgs.get(n).dir;
-    if (!copied.has(`${dir}/package.json`)) problems.push(`${p.dir}/Dockerfile: no COPY of ${dir}/package.json (${n})`);
+    if (!copied.has(`${dir}/package.json`))
+      problems.push(`${p.dir}/Dockerfile: no COPY of ${dir}/package.json (${n})`);
   }
   // Images that copy the whole repository (COPY . .) have every source
   if (copied.has('.')) continue;

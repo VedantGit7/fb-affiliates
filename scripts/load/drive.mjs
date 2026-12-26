@@ -31,7 +31,8 @@ import { performance } from 'node:perf_hooks';
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, all) => {
-    if (a.startsWith('--')) acc.push([a.slice(2), all[i + 1]?.startsWith('--') ? 'true' : (all[i + 1] ?? 'true')]);
+    if (a.startsWith('--'))
+      acc.push([a.slice(2), all[i + 1]?.startsWith('--') ? 'true' : (all[i + 1] ?? 'true')]);
     return acc;
   }, []),
 );
@@ -49,7 +50,10 @@ const agents = new Map();
 function send(url, { method = 'GET', headers = {}, body, timeoutMs = 30_000 } = {}) {
   const u = new URL(url);
   let agent = agents.get(u.origin);
-  if (!agent) agents.set(u.origin, (agent = new http.Agent({ keepAlive: true, maxSockets: SOCKETS })));
+  if (!agent) {
+    agent = new http.Agent({ keepAlive: true, maxSockets: SOCKETS });
+    agents.set(u.origin, agent);
+  }
   return new Promise((resolve, reject) => {
     const req = http.request(u, { method, headers, agent, timeout: timeoutMs }, (res) => {
       const chunks = [];
@@ -71,7 +75,10 @@ function send(url, { method = 'GET', headers = {}, body, timeoutMs = 30_000 } = 
   });
 }
 const turns = (list) => {
-  const all = list.split(',').map((u) => u.trim()).filter(Boolean);
+  const all = list
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean);
   let i = 0;
   return () => all[i++ % all.length];
 };
@@ -82,7 +89,8 @@ const TAG = args.tag ?? `run${randomBytes(3).toString('hex')}`;
 const connector = EVENTS > 0 ? JSON.parse(readFileSync(args.connector, 'utf8')) : null;
 
 const code = () => `LD${String(1 + Math.floor(PARTNERS * Math.random() ** 3)).padStart(6, '0')}`;
-const ip = () => `10.${(Math.random() * 255) | 0}.${(Math.random() * 255) | 0}.${1 + ((Math.random() * 253) | 0)}`;
+const ip = () =>
+  `10.${(Math.random() * 255) | 0}.${(Math.random() * 255) | 0}.${1 + ((Math.random() * 253) | 0)}`;
 const AGENTS = [
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
@@ -186,7 +194,12 @@ function nextEvent() {
       amount_cents: [5900, 9900, 19900, 29900][(Math.random() * 4) | 0],
       currency: 'USD',
     };
-  return { type: Math.random() < 0.6 ? 'CHALLENGE_FAILED' : 'CHALLENGE_PASSED', id: `${TAG}-x${n}`, occurred_at: at, trader: { id: trader } };
+  return {
+    type: Math.random() < 0.6 ? 'CHALLENGE_FAILED' : 'CHALLENGE_PASSED',
+    id: `${TAG}-x${n}`,
+    occurred_at: at,
+    trader: { id: trader },
+  };
 }
 
 let retries = 0;
@@ -219,7 +232,10 @@ async function sendEvents() {
   }
   const status = res?.status ?? 0;
   const settle = async () => {
-    while ((!res || res.status >= 500 || res.status === 429) && performance.now() - first < RETRY_FOR * 1000) {
+    while (
+      (!res || res.status >= 500 || res.status === 429) &&
+      performance.now() - first < RETRY_FOR * 1000
+    ) {
       await new Promise((ok) => setTimeout(ok, wait));
       wait = Math.min(wait * 2, 30_000);
       retries++;
@@ -233,7 +249,13 @@ async function sendEvents() {
     const out = res ? await res.json().catch(() => null) : null;
     for (const e of batch) {
       const r = out?.results?.find((x) => x.id === e.id);
-      sentEvents.push({ id: e.id, type: e.type, http: res?.status ?? 0, status: r?.status ?? null, duplicate: r?.duplicate ?? null });
+      sentEvents.push({
+        id: e.id,
+        type: e.type,
+        http: res?.status ?? 0,
+        status: r?.status ?? null,
+        duplicate: r?.duplicate ?? null,
+      });
     }
   };
   if (status === 0) throw Object.assign(new Error('no answer'), { name: 'no answer', settle: settle() });
@@ -277,7 +299,9 @@ const timer = setInterval(() => {
 }, 10);
 const progress = setInterval(() => {
   const e = Math.round((performance.now() - start) / 1000);
-  console.log(`${e}s  clicks ${clicks.sent} (open ${clicks.open}, dropped ${clicks.dropped})  events ${events.sent} (open ${events.open}, dropped ${events.dropped})`);
+  console.log(
+    `${e}s  clicks ${clicks.sent} (open ${clicks.open}, dropped ${clicks.dropped})  events ${events.sent} (open ${events.open}, dropped ${events.dropped})`,
+  );
 }, 10_000);
 
 await new Promise((ok) => setTimeout(ok, SECONDS * 1000));
@@ -289,7 +313,13 @@ const result = {
   tag: TAG,
   seconds: SECONDS,
   clicks: { ...summary(clicks, CLICKS), with_click_id: clickIds, failovers },
-  events: { ...summary(events, EVENTS / BATCH), batch: BATCH, event_count: sentEvents.length, retries, gave_up: gaveUp },
+  events: {
+    ...summary(events, EVENTS / BATCH),
+    batch: BATCH,
+    event_count: sentEvents.length,
+    retries,
+    gave_up: gaveUp,
+  },
   events_by_result: sentEvents.reduce((m, e) => {
     const k = `${e.http} ${e.status ?? '-'}${e.duplicate ? ' duplicate' : ''}`;
     m[k] = (m[k] ?? 0) + 1;

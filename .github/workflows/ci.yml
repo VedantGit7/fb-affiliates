@@ -69,8 +69,11 @@ jobs:
       TRACKER_URL: http://localhost:3200
       NEXT_PUBLIC_TRACKER_URL: http://localhost:3200
       TRACKER_SETTINGS_CACHE_SECONDS: "0" # tests change connector settings and expect them at once
+      API_URL: http://localhost:3300
       NEXT_PUBLIC_API_URL: http://localhost:3300
       TEST_API_URL: http://localhost:3300
+      # The tests are the only "proxy": they send x-forwarded-for from this machine
+      TRUSTED_PROXIES: 127.0.0.1/32,::1/128
       TEST_SIM_URL: http://127.0.0.1:4010
       MT_SIM_TOKEN: sim-ci-token
       # The simulator stands in for postback receivers, Telegram, Slack and Discord
