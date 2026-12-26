@@ -227,7 +227,13 @@ jobs:
           for a in migrate web tracker api connector postgres; do
             for t in "$GITHUB_SHA" main; do
               docker tag fb-affiliates-$a:$TAG ghcr.io/$owner/fb-affiliates-$a:$t
-              docker push --quiet ghcr.io/$owner/fb-affiliates-$a:$t
+              # GitHub's registry refuses the first upload that creates a new package, then accepts it
+              for try in 1 2 3; do
+                docker push --quiet ghcr.io/$owner/fb-affiliates-$a:$t && break
+                [ "$try" = 3 ] && exit 1
+                echo "Refused; trying again in 15 seconds"
+                sleep 15
+              done
             done
           done
           echo "Published ghcr.io/$owner/fb-affiliates-*:$GITHUB_SHA (and :main)"
