@@ -295,6 +295,15 @@ when a program refuses to start because of it.
   kept (`BACKUP_KEEP_DAYS`, default 14), or to a named restore point.
 - **The documents and the creatives**, with that night's full copy (one archive per night). The
   documents are already encrypted.
+- **A second, readable copy of the database**, every night with the full copy
+  (`text/<stamp>.sql.gz`, plain SQL from `pg_dump`, kept `BACKUP_TEXT_KEEP_DAYS`, default 30; `0`
+  turns it off). Every table: partners, traders, staff, sales, commissions, payouts, settings and
+  the audit log. It is smaller than the full copy (no indexes, no empty space), opens in any text
+  editor and loads into any Postgres 17 or later, and it does not depend on the full copy or the
+  change log, so it is the fallback if those are ever damaged. It brings back last night only, not
+  any moment. It holds personal data and password hashes like the rest; the fields that are always
+  encrypted (payout details) stay encrypted in it and need the same `DATA_ENCRYPTION_KEYS`. It is
+  also made with `DATABASE_BACKUPS=managed`.
 - **Away from the server:** after each full copy and every `BACKUP_COPY_MINUTES` (default 5)
   the service runs `BACKUP_COPY_COMMAND`, which copies the backups folder to storage elsewhere.
   Until that is set, System health warns that the backups are on this server only.
@@ -428,6 +437,20 @@ full size on staging before launch (part 8).
    - If the moment chosen was earlier than the loss, start a full re-read of the trading platform
      (the worker does one nightly at `CONNECTOR_FULL_SYNC_HOUR_UTC`). Sales made after that moment
      are then read again from the platform.
+
+**Restoring from the readable copy** (when the full copies or the change log cannot be used, or to
+look at last night's data elsewhere):
+
+1. An **empty** database on Postgres 17 or later (a new server's `db`, or a database created for
+   the purpose: `createdb <name>`).
+2. `gzip -dc <stamp>.sql.gz | psql -v ON_ERROR_STOP=1 "<that database's address>"`. It creates the
+   tables and loads every row; it stops at the first error.
+3. **Check:** `npx tsx scripts/ops/money.ts check` against it passes. Measured 2026-12-27 on the
+   development database (109 MB, 171 tables, 107,295 rows): a 4.5 MB copy in 5 s, loaded into an
+   empty database with no error, every table's count the same (the one row more in the original was
+   the backup's own System health row, written after the copy).
+4. Then, as above, step 5 and 6 (start, a full copy at once, the checks), with the sales after
+   last night read again from the platform.
 
 **Logs, traces and metrics (open item 1.31)**
 

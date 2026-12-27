@@ -209,6 +209,7 @@ check or send anything for real.
 | `BACKUP_FILES` | backup | `/files/documents /files/creatives` | The folders copied each night |
 | `BACKUP_KEEP_DAYS` | backup | 14 | Full copies kept here (the copies away follow the storage's own rules) |
 | `BACKUP_HOUR_UTC` | backup | 1 | Hour of the nightly full copy |
+| `BACKUP_TEXT_KEEP_DAYS` | backup | 30 | Nightly readable copies of the database (`text/<stamp>.sql.gz`, plain SQL from `pg_dump`) kept here; `0` turns them off |
 | `BACKUP_COPY_COMMAND` | backup | none | The command that copies `BACKUP_DIR` away from the server (rclone, restic or the provider's tool, with its own secrets); without it System health warns that the backups are on this server only |
 | `BACKUP_COPY_MINUTES` | backup | 5 | How often the change log is copied away |
 | `RESTORE_TO`, `RESTORE_FILES_TO` | restore.sh | `latest` | The moment to bring the database back to, and where to unpack the files |

@@ -2,12 +2,16 @@
 # Backups of the database and the files (step 5.4, RUNBOOK part 4).
 #
 # Runs in the postgres:17-alpine image, which has every tool it needs (pg_basebackup, psql,
-# pg_archivecleanup, tar, gzip). What it keeps, under BACKUP_DIR (default /backups):
+# pg_archivecleanup, pg_dump, tar, gzip). What it keeps, under BACKUP_DIR (default /backups):
 #   wal/            every finished part of the database's change log, copied there by the
 #                   database itself (archive_command, see docker-compose.backup.yml), so the
 #                   database can be brought back to any moment, not only to last night
 #   base/<stamp>/   a full copy of the database (pg_basebackup), once a night
 #   files/<stamp>.tar.gz   the partners' documents (already encrypted) and the creatives
+#   text/<stamp>.sql.gz    a second, readable copy of the whole database (pg_dump, plain SQL),
+#                   once a night: smaller, opens without Postgres, and does not depend on the
+#                   full copy or the change log. It holds personal data like the rest: it leaves
+#                   the server only encrypted (BACKUP_COPY_COMMAND, e.g. restic)
 # and it copies all of it away from the server with BACKUP_COPY_COMMAND.
 #
 # Settings:
@@ -17,10 +21,11 @@
 #   BACKUP_KEEP_DAYS       full copies kept (default 14); older ones and the change log before the
 #                          oldest kept copy are deleted. Copies away are kept by the storage's own rules.
 #   BACKUP_HOUR_UTC        hour of the nightly copy (default 1)
+#   BACKUP_TEXT_KEEP_DAYS  readable copies kept (default 30); 0 turns them off
 #   BACKUP_COPY_COMMAND    copies BACKUP_DIR away from the server, e.g. an rclone or restic command;
 #                          run after each full copy and every BACKUP_COPY_MINUTES (default 5)
 #   DATABASE_BACKUPS       "managed" when the database provider keeps the database's backups:
-#                          then only the files are copied here
+#                          then only the files (and the readable copy) are made here
 #
 # Commands:
 #   backup.sh now      one full copy now (database and files), then copy away
@@ -36,6 +41,7 @@ BACKUP_DIR=${BACKUP_DIR:-/backups}
 BACKUP_FILES=${BACKUP_FILES:-/files/documents /files/creatives}
 BACKUP_KEEP_DAYS=${BACKUP_KEEP_DAYS:-14}
 BACKUP_HOUR_UTC=${BACKUP_HOUR_UTC:-1}
+BACKUP_TEXT_KEEP_DAYS=${BACKUP_TEXT_KEEP_DAYS:-30}
 BACKUP_COPY_MINUTES=${BACKUP_COPY_MINUTES:-5}
 BACKUP_COPY_COMMAND=${BACKUP_COPY_COMMAND:-}
 DATABASE_BACKUPS=${DATABASE_BACKUPS:-}
@@ -79,6 +85,10 @@ prune() {
   find "$BACKUP_DIR/base" -mindepth 1 -maxdepth 1 -type d -mtime "+$BACKUP_KEEP_DAYS" 2>/dev/null |
     while read -r d; do [ "$(basename "$d")" = "$newest" ] || { say "deleting the old full copy $(basename "$d")"; rm -rf "$d"; }; done
   find "$BACKUP_DIR/files" -name '*.tar.gz' -mtime "+$BACKUP_KEEP_DAYS" -delete 2>/dev/null || true
+  # Readable copies by their own count of days, always keeping the newest
+  newest_text=$(ls -1 "$BACKUP_DIR/text" 2>/dev/null | grep '\.sql\.gz$' | sort | tail -1)
+  find "$BACKUP_DIR/text" -name '*.sql.gz' -mtime "+$BACKUP_TEXT_KEEP_DAYS" 2>/dev/null |
+    while read -r f; do [ "$(basename "$f")" = "$newest_text" ] || rm -f "$f"; done
   # The change log from before the oldest kept full copy is no longer needed
   oldest=$(ls -1 "$BACKUP_DIR/base" 2>/dev/null | sort | head -1)
   if [ -n "$oldest" ] && [ -s "$BACKUP_DIR/base/$oldest/wal_start" ] && [ -d "$BACKUP_DIR/wal" ]; then
@@ -101,6 +111,18 @@ full_copy() {
     gzip -t "$dir/base.tar.gz" || return 1
     echo "$start" >"$dir/wal_start"
     mv "$dir" "$BACKUP_DIR/base/$stamp" || return 1
+  fi
+  # The readable copy: every table, as SQL that any Postgres 17 or later can load into an empty database
+  if [ "$BACKUP_TEXT_KEEP_DAYS" != 0 ]; then
+    say "readable copy of the database: $stamp"
+    mkdir -p "$BACKUP_DIR/text" || return 1
+    out="$BACKUP_DIR/text/$stamp.sql.gz"
+    pg_dump -d "$DB" --no-owner --no-privileges | gzip -9 >"$out.part" || return 1
+    gzip -t "$out.part" || return 1
+    # pg_dump writes this last line only when it finished
+    gzip -dc "$out.part" | tail -5 | grep -q 'PostgreSQL database dump complete' ||
+      { echo "the readable copy is incomplete" >&2; return 1; }
+    mv "$out.part" "$out" || return 1
   fi
   # Documents and creatives: a folder that is not there is skipped (FILE_STORAGE=s3 keeps them in the bucket)
   # Each folder by its own name (documents/…, creatives/…)
@@ -149,11 +171,13 @@ list)
   ls -1 "$BACKUP_DIR/base" 2>/dev/null | grep -v '\.part$' || true
   echo "Files:"
   ls -1 "$BACKUP_DIR/files" 2>/dev/null || true
+  echo "Readable copies:"
+  ls -1 "$BACKUP_DIR/text" 2>/dev/null | grep '\.sql\.gz$' || true
   echo "Change log parts: $(ls -1 "$BACKUP_DIR/wal" 2>/dev/null | wc -l)"
   du -sh "$BACKUP_DIR" 2>/dev/null || true
   ;;
 run)
-  say "started: a full copy every night at ${BACKUP_HOUR_UTC}:00 UTC, kept $BACKUP_KEEP_DAYS days"
+  say "started: a full copy every night at ${BACKUP_HOUR_UTC}:00 UTC, kept $BACKUP_KEEP_DAYS days; readable copies kept $BACKUP_TEXT_KEEP_DAYS days"
   [ -n "$BACKUP_COPY_COMMAND" ] || say "BACKUP_COPY_COMMAND is not set: the backups stay on this server only"
   # A first copy when there is none yet
   [ -n "$(ls -1 "$BACKUP_DIR/base" 2>/dev/null | grep -v '\.part$')" ] || [ "$DATABASE_BACKUPS" = managed ] || now_or_fail || true
