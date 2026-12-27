@@ -31,6 +31,8 @@ Each fix was checked again in the rebuilt app. Recorded as open, none blocking: 
 
 **Tests:** typecheck of every package and the linter pass; every package's unit and database tests pass; the web app's 950 unit tests and 606 API tests (6 skipped) and the 84 browser tests pass. The payouts browser test now goes through the new send confirmation (Cancel sends nothing, *Send it* sends). The run found two test faults, fixed, not the app's: the Telegram test expected an English reply from a Spanish-speaking partner while another test file had left Spanish on for the brand (it now accepts either; the race between the two files that switch Spanish on is 6.54), and the advertiser API test left its invoice settings behind (first number 7) when the brand had none, so the browser test's first invoice was numbered `-0007`; it now removes the settings it created. The two re-run after the fix, in order, pass. (The first full run had the web app, tracker, Events API and simulator stopped, so those API and browser tests could not reach them; they were run again with the services up.)
 
+**Published** with Funded Beyond's yes: the nine local commits pushed to `main` (scanned first for private addresses and secrets: none); CI run 52117754426 passed (check, integration, images) and published the images for `b8ee8b9`; staging redeployed from Coolify (1 min 48 s, database healthy, migrations run). From outside: the three health addresses 200, `X-Robots-Tag: noindex, nofollow` still sent.
+
 ---
 
 ## 2026-12-26: P5 step 5.8 (first part), deploying staging
