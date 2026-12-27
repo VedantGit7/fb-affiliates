@@ -579,8 +579,13 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    Caching: a cache rule that **bypasses** the cache for `go-staging`, `affiliates-api-staging` and
    everything on `affiliates-staging` except `/_next/static/*` and `/cr/*` (a tracking link's
    redirect, the API and signed-in pages must never be served from the cache).
-4. **Coolify:** New resource → Public repository → this repository, branch `main`, build pack
-   *Docker Compose*, file `/deploy/coolify/docker-compose.yml`. Then:
+4. **Coolify** (Coolify Cloud, `app.coolify.io`; seen 2026-12-27): the server is `hostinger-mumbai-2`
+   (Traefik with Let's Encrypt, as the LMS uses; `hostinger-mumbai-prod` is an old entry that cannot be
+   reached; leave it). The LMS is the project *Atlas LMS* (environments `staging` and `production`):
+   do not open or change it. Make a project of our own, *Funded Beyond Affiliates*, with environments
+   `staging` and `production`. In `staging`: New resource → Public repository → this repository,
+   branch `main`, build pack *Docker Compose*, file `/deploy/coolify/docker-compose.yml`, server
+   `hostinger-mumbai-2`. Then:
    - Domains: `web` → `https://affiliates-staging.fundedbeyond.com:3000`, `tracker` →
      `https://go-staging.fundedbeyond.com:3200`, `api` → `https://affiliates-api-staging.fundedbeyond.com:3300`
      (the port after the name only tells Coolify's proxy which port inside; visitors use 443).
