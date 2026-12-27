@@ -4,6 +4,7 @@ import {
   contentSecurityPolicy,
   isCrossSiteWrite,
   isHttps,
+  searchEnginesAllowed,
   staticSecurityHeaders,
 } from './security-headers';
 
@@ -25,6 +26,16 @@ describe('content security policy (SEC-4)', () => {
     const csp = contentSecurityPolicy('n', { dev: true, https: false });
     expect(csp).toContain("'unsafe-eval'");
     expect(csp).not.toContain('upgrade-insecure-requests');
+  });
+});
+
+describe('search engines', () => {
+  it('may index production and local runs, never staging', () => {
+    expect(searchEnginesAllowed({})).toBe(true);
+    expect(searchEnginesAllowed({ DEPLOYMENT_ENVIRONMENT: 'production' })).toBe(true);
+    expect(searchEnginesAllowed({ DEPLOYMENT_ENVIRONMENT: ' ' })).toBe(true);
+    expect(searchEnginesAllowed({ DEPLOYMENT_ENVIRONMENT: 'staging' })).toBe(false);
+    expect(searchEnginesAllowed({ DEPLOYMENT_ENVIRONMENT: 'preview' })).toBe(false);
   });
 });
 

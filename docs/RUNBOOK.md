@@ -619,17 +619,36 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    **Already in place (seen 2026-12-27):** the server's Hostinger firewall group lets 80 and 443 in
    only from Cloudflare's addresses, and SSH only from a short list. It sits outside the server, so
    Docker cannot pass by it. Only the check below is left, once staging is up.
+   Staging keeps search engines out by itself (`DEPLOYMENT_ENVIRONMENT` is not `production`):
+   its `/robots.txt` reads `Disallow: /` and every answer carries `X-Robots-Tag: noindex, nofollow`.
+   Cloudflare's *managed robots.txt* (on for the zone) puts its own rules, which allow search
+   engines, in front of the app's; the header still holds, so keep it. Check:
+   `curl -sI https://affiliates-staging.fundedbeyond.com/login | grep -i x-robots-tag`.
    Check: `curl -k --resolve affiliates-staging.fundedbeyond.com:443:<server address> https://affiliates-staging.fundedbeyond.com/api/health`
    from outside must **fail**, and the same through Cloudflare (without `--resolve`) answers `ok`.
 6. **The first admin**, from Coolify's terminal on the `web` container:
    `node apps/web/cli/create-admin.mjs --email <their email> --name "<name>" --print-link`. They
-   open the link, choose a password and turn on two-step sign-in.
+   open the link, choose a password and turn on two-step sign-in. They copy the database password
+   (`SERVICE_PASSWORD_64_POSTGRES`) and the data key (`SERVICE_REALBASE64_32_DATAKEY`, used as
+   `DATA_ENCRYPTION_KEYS=k1:<key>`) from Coolify's environment variables into the password manager.
+   Then, in Admin → Brands, the brand's **Portal address** (it starts as `fundedbeyond.com`) and
+   **Tracking address** become this copy's own names: `affiliates-staging.fundedbeyond.com` and
+   `go-staging.fundedbeyond.com` (production: `affiliates.` and `go.`). Check:
+   `/robots.txt` names the portal's own `sitemap.xml` (production; staging lets nothing be read).
 7. **Email services:** Admin → Email services → Add a service, for each account, in the order to
    use them; *Send test email* on each, then switch it on. Each service's domain page gives its DNS
    records for `mail.fundedbeyond.com` (DKIM, and its SPF include or return path): add exactly those
    in Cloudflare, **not proxied**. One SPF record only, with at most 10 lookups in all. Add a DMARC
    record (`_dmarc.mail.fundedbeyond.com`, `v=DMARC1; p=none; rua=mailto:<a mailbox>` to start).
    Set the brand's sender in Admin → Brands to the address the services verified.
+   What is already in the `fundedbeyond.com` zone (seen 2026-12-27), left as it is: the inbox at
+   Microsoft 365 (MX, `autodiscover`); ZeptoMail for `fundedbeyond.com` and `academy.` (the LMS);
+   a Brevo account already verified for `fundedbeyond.com` (`brevo1/2._domainkey`, `brevo-code`),
+   used lightly by the LMS, whose sign-in was not found; one SPF record and a DMARC record
+   (`p=none`) on the root, which also covers `mail.`. So: no new Brevo account (it would be a second
+   one for the company); add `mail.fundedbeyond.com` to the existing one if its sign-in turns up,
+   without touching its keys or the root domain (the LMS uses them), and cap it in Email services
+   below its 300 a day so the LMS keeps room. The `mail.` records never touch the root's SPF.
 8. **The outside watch:** in Better Stack, a monitor for each address, every 3 minutes, expecting
    200: `https://affiliates-staging.fundedbeyond.com/api/health`,
    `https://go-staging.fundedbeyond.com/health`, `https://affiliates-api-staging.fundedbeyond.com/health`;

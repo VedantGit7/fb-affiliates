@@ -56,6 +56,15 @@ export function contentSecurityPolicy(
   ].join('; ');
 }
 
+/**
+ * Whether search engines may index this copy of the system: production and local development do;
+ * staging (any other `DEPLOYMENT_ENVIRONMENT`) asks them to keep out, so test data is never found.
+ */
+export function searchEnginesAllowed(env: Record<string, string | undefined> = process.env): boolean {
+  const name = env.DEPLOYMENT_ENVIRONMENT?.trim();
+  return !name || name === 'production';
+}
+
 /** Headers for every response, pages, APIs and files alike. */
 export function staticSecurityHeaders(https: boolean): { key: string; value: string }[] {
   return [

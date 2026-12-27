@@ -21,7 +21,13 @@ import {
   USER_ROLE_HEADER,
 } from '@/lib/permissions';
 import { prisma } from '@/lib/prisma';
-import { appOrigin, contentSecurityPolicy, isCrossSiteWrite, isHttps } from '@/lib/security-headers';
+import {
+  appOrigin,
+  contentSecurityPolicy,
+  isCrossSiteWrite,
+  isHttps,
+  searchEnginesAllowed,
+} from '@/lib/security-headers';
 import { STAFF_ACCESS_CODE, STAFF_ACCESS_MESSAGE, staffMayUse } from '@/lib/staff-access';
 
 /** Identity headers set by this proxy. Never trust a client-supplied copy. */
@@ -106,6 +112,13 @@ function pass(headers: Headers, csp: string) {
 }
 
 export async function proxy(request: NextRequest) {
+  const res = await route(request);
+  // Staging is not for search engines: every answer says so, pages, APIs and files alike
+  if (!searchEnginesAllowed()) res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return res;
+}
+
+async function route(request: NextRequest) {
   // 1. Always strip identity headers sent by the client (prevents spoofing on any route).
   const headers = new Headers(request.headers);
   for (const h of IDENTITY_HEADERS) headers.delete(h);
