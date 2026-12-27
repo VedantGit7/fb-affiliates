@@ -10,6 +10,9 @@ describe('csv', () => {
     expect(csvCell('+1')).toBe("'+1");
     expect(csvCell('@SUM(A1)')).toBe("'@SUM(A1)");
     expect(csvCell(-500)).toBe('-500'); // numbers we write are not partner input
+    expect(csvCell('-100.00')).toBe('-100.00'); // a negative amount as text stays a number
+    expect(csvCell('-1+2')).toBe("'-1+2");
+    expect(csvCell('-A1')).toBe("'-A1");
     expect(csvCell(null)).toBe('');
     expect(csvCell(new Date('2026-12-05T00:00:00Z'))).toBe('2026-12-05T00:00:00.000Z');
   });

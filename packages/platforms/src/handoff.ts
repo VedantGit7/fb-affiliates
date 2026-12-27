@@ -39,7 +39,7 @@ export const handoffSchema = z.object({
         .string()
         .trim()
         .toLowerCase()
-        .regex(HOST_RE, 'Not a host name (no scheme or path, e.g. register.example.com)'),
+        .regex(HOST_RE, 'Not a host name (no scheme, port or path, e.g. register.example.com)'),
     )
     .max(20),
   params: z

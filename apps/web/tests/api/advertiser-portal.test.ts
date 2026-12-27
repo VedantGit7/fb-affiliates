@@ -235,7 +235,10 @@ afterAll(async () => {
     });
   await prisma.advertiser.deleteMany({ where: { id: { in: advertisers } } });
   await prisma.user.deleteMany({ where: { id: { in: logins.map((l) => l.userId) } } });
+  // Put back what was there; settings this test created are removed, or they would number the next
+  // run's invoices from 7
   if (saved) await prisma.networkSettings.update({ where: { brandId: 'fb' }, data: saved as never });
+  else await prisma.networkSettings.deleteMany({ where: { brandId: 'fb' } });
   await prisma.brand.update({ where: { id: 'fb' }, data: { portalLanguages: savedLanguages } });
   await cleanup();
 }, 90_000);

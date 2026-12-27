@@ -176,7 +176,22 @@ test('staff pay through PayPal on the simulator; the payee lock holds the partne
   await page.goto(`${BASE_URL}/admin/payouts?tab=send`);
   await expect(page.getByText('Methods paid through PayPal are sent from here')).toBeVisible();
   const line = page.getByRole('row').filter({ hasText: p.affiliate.referralCode });
+  // Sending asks first: who, which account, which provider, how much; Cancel sends nothing
   await line.getByRole('button', { name: /Send with PayPal/ }).click();
+  const ask = page.getByRole('dialog', { name: 'Send this transfer?' });
+  await expect(
+    ask.getByText('It goes to a test account of the provider: no real money moves.'),
+  ).toBeVisible();
+  await expect(ask.getByText(p.affiliate.referralCode)).toBeVisible();
+  await shot(page, 'staff-transfer-confirm');
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ask).toHaveCount(0);
+  expect((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).status).toBe('APPROVED');
+  await line.getByRole('button', { name: /Send with PayPal/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Send this transfer?' })
+    .getByRole('button', { name: 'Send it' })
+    .click();
   await expect(page.getByText('1 transfer waiting for the provider.')).toBeVisible();
   await expect(line.getByTestId('transfer-state')).toHaveText(
     'Sent through PayPal, waiting for it (PENDING)',

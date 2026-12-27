@@ -1068,6 +1068,19 @@ function SendTab({
   const file = useRef<HTMLInputElement>(null);
   const [report, setReport] = useState<{ row: number; paymentId: string; result: string }[] | null>(null);
   const ready = (payments ?? []).filter((p) => p.parts.some((x) => sendable(routes, x)));
+  // Money leaves through a provider: say what goes where before it does
+  const [pending, setPending] = useState<{ list: { id: string; partId?: string }[]; key: string } | null>(
+    null,
+  );
+  const ask = async (list: { id: string; partId?: string }[], key: string) => setPending({ list, key });
+  const lines = (pending?.list ?? []).flatMap(({ id, partId }) => {
+    const p = (payments ?? []).find((x) => x.id === id);
+    if (!p) return [];
+    return p.parts
+      .filter((x) => (partId ? x.id === partId : sendable(routes, x)))
+      .map((x) => ({ p, x, route: routeFor(routes, x) }));
+  });
+  const live = lines.some((l) => l.route?.environment === 'LIVE');
   const providers = [...new Set(Object.values(routes).map((r) => r.label))];
 
   async function upload(f: File) {
@@ -1109,7 +1122,7 @@ function SendTab({
               <Button
                 disabled={busy === 'send:all'}
                 onClick={() =>
-                  onSend(
+                  ask(
                     ready.map((p) => ({ id: p.id })),
                     'send:all',
                   )
@@ -1162,7 +1175,7 @@ function SendTab({
                       route={routeFor(routes, x)}
                       busy={busy}
                       onDialog={onDialog}
-                      onSend={onSend}
+                      onSend={ask}
                       onCheck={onCheck}
                     />
                   ))}
@@ -1186,6 +1199,54 @@ function SendTab({
           </div>
         )}
       </CardContent>
+      <Dialog open={!!pending} onOpenChange={(o) => !o && setPending(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              Send {lines.length === 1 ? 'this transfer' : `${lines.length} transfers`}?
+            </DialogTitle>
+            <DialogDescription>
+              {live
+                ? 'This sends real money from the provider account. A transfer sent cannot be taken back from here.'
+                : `${lines.length === 1 ? 'It goes' : 'They go'} to a test account of the provider: no real money moves.`}
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="max-h-72 space-y-2 overflow-y-auto text-sm">
+            {lines.map(({ p, x, route }) => (
+              <li key={x.id} className="flex items-start justify-between gap-3 rounded-md border p-2">
+                <div className="min-w-0">
+                  <div className="font-medium">
+                    {p.affiliate.name} <span className="font-mono text-xs">{p.affiliate.referralCode}</span>
+                  </div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {x.accountPreview} · {route?.label ?? '—'}
+                    {route && route.environment !== 'LIVE' && ` (${route.environment.toLowerCase()})`}
+                  </div>
+                </div>
+                <div className="whitespace-nowrap font-medium">
+                  {money(x.amountPayoutCents, x.payoutCurrency)}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPending(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={lines.length === 0}
+              onClick={() => {
+                const go = pending;
+                setPending(null);
+                if (go) void onSend(go.list, go.key);
+              }}
+            >
+              <Send className="mr-2 h-4 w-4" />
+              Send {lines.length === 1 ? 'it' : 'them'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

@@ -148,7 +148,19 @@ const ENTRY: Record<string, string> = {
   PAYMENT_CANCELLED: msg('Payment returned'),
 };
 
-const label = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
+/** What partners read for a payment's status (as the balance API names them) and a transfer's. */
+const STATUS_LABEL: Record<string, string> = {
+  IN_REVIEW: msg('In review'),
+  APPROVED: msg('Approved, waiting to be paid'),
+  PAID: msg('Paid'),
+  FAILED: msg('Failed'),
+  CARRIED_OVER: msg('Carried to the next cycle'),
+  CANCELLED: msg('Cancelled'),
+  TO_SEND: msg('To send'),
+};
+/** A status the screen has no label for yet: readable, though in English */
+const fallback = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
+const label = (tr: PageTranslate, s: string) => (STATUS_LABEL[s] ? tr(STATUS_LABEL[s]) : fallback(s));
 const date = (tr: PageTranslate, s: string | null) => (s ? new Date(s).toLocaleDateString(tr.dates) : '—');
 
 async function api<T>(url: string, init?: RequestInit & { json?: unknown }): Promise<T> {
@@ -346,13 +358,18 @@ export default function PayoutsPage() {
           <div>
             <CardTitle>{tr('Payout methods')}</CardTitle>
             <CardDescription>
-              {tr(
-                'Payments go to your default method{splitAllowed}. For your security, a method added after your first one must be confirmed from the email we send, and is held for {holdHours} hours before it can be paid.',
-                {
-                  splitAllowed: splitAllowed ? tr(', or are split across methods if you choose') : '',
-                  holdHours,
-                },
-              )}
+              {holdHours > 0
+                ? tr(
+                    'Payments go to your default method{splitAllowed}. For your security, a method added after your first one must be confirmed from the email we send, and is held for {holdHours} hours before it can be paid.',
+                    {
+                      splitAllowed: splitAllowed ? tr(', or are split across methods if you choose') : '',
+                      holdHours,
+                    },
+                  )
+                : tr(
+                    'Payments go to your default method{splitAllowed}. For your security, a method added after your first one must be confirmed from the email we send.',
+                    { splitAllowed: splitAllowed ? tr(', or are split across methods if you choose') : '' },
+                  )}
               {verifiedName && ' '}
               {verifiedName &&
                 tr.rich(
@@ -529,7 +546,7 @@ export default function PayoutsPage() {
                               </span>
                               <div className="text-xs text-muted-foreground">
                                 {x.accountPreview}
-                                {x.status !== 'TO_SEND' && ` · ${label(x.status)}`}
+                                {x.status !== 'TO_SEND' && ` · ${label(tr, x.status)}`}
                                 {x.reference ? ` · ${x.reference}` : ''}
                               </div>
                             </li>
@@ -546,7 +563,7 @@ export default function PayoutsPage() {
                     </TableCell>
                     <TableCell>
                       <Badge className={STYLE[p.status] ?? 'bg-gray-100 text-gray-700'}>
-                        {label(p.status)}
+                        {label(tr, p.status)}
                       </Badge>
                     </TableCell>
                     <TableCell>{date(tr, p.paidAt)}</TableCell>
@@ -636,7 +653,7 @@ export default function PayoutsPage() {
                 {entries.map((e, i) => (
                   <TableRow key={`${e.at}-${i}`}>
                     <TableCell>{date(tr, e.at)}</TableCell>
-                    <TableCell>{tr(ENTRY[e.type]) || label(e.type)}</TableCell>
+                    <TableCell>{ENTRY[e.type] ? tr(ENTRY[e.type]) : fallback(e.type)}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {[
                         e.order && tr('order {order}', { order: e.order }),

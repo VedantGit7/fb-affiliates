@@ -62,6 +62,7 @@ export default function CouponsPage() {
   const [editing, setEditing] = useState<Coupon | null>(null);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [form, setForm] = useState({
     code: '',
     description: '',
@@ -93,6 +94,7 @@ export default function CouponsPage() {
 
   const handleSave = async () => {
     setSaving(true);
+    setSaveError(null);
     try {
       const payload: any = {
         code: form.code,
@@ -112,9 +114,12 @@ export default function CouponsPage() {
       if (res.ok) {
         await fetchCoupons();
         closeDialog();
+      } else {
+        setSaveError((await res.json().catch(() => ({}))).error ?? 'The coupon could not be saved');
       }
     } catch (error) {
       console.error('Failed to save coupon:', error);
+      setSaveError('The coupon could not be saved. Check the connection and try again.');
     } finally {
       setSaving(false);
     }
@@ -165,7 +170,7 @@ export default function CouponsPage() {
       discountType: c.discountType,
       discountValue: String(c.discountValue),
       maxUses: c.maxUses ? String(c.maxUses) : '',
-      affiliateId: c.affiliateId || '',
+      affiliateId: c.partnerCode ?? c.affiliateId ?? '',
       expiresAt: c.expiresAt ? c.expiresAt.slice(0, 10) : '',
     });
     setDialogOpen(true);
@@ -173,6 +178,7 @@ export default function CouponsPage() {
 
   const closeDialog = () => {
     setDialogOpen(false);
+    setSaveError(null);
     setEditing(null);
     setForm({
       code: '',
@@ -445,13 +451,20 @@ export default function CouponsPage() {
               </div>
             </div>
             <div className="grid gap-2">
-              <Label>Affiliate ID (optional)</Label>
+              <Label htmlFor="coupon-partner">Partner’s referral code (optional)</Label>
               <Input
+                id="coupon-partner"
                 value={form.affiliateId}
                 onChange={(e) => setForm({ ...form, affiliateId: e.target.value })}
-                placeholder="Leave empty for program-wide coupon"
+                placeholder="Empty: a code for the whole programme"
+                className="font-mono"
               />
             </div>
+            {saveError && (
+              <p role="alert" className="text-sm text-destructive">
+                {saveError}
+              </p>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={closeDialog}>

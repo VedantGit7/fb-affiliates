@@ -2,7 +2,7 @@
 
 Everything still needed or still open, collected from every step so far. Each step adds what it leaves open here when it finishes; an item that gets done moves to **Closed** at the bottom with the date and the step that closed it. The work log (`WORKLOG.md`) keeps each step's own "Still open" list as written at the time; this file is the current, combined view.
 
-Last updated: 2026-12-26, during step 5.8 (deploying staging: the Coolify kit and email services). (“Step 4.1” means a step of phase 4; “4.1” alone is an item of section 4 below.)
+Last updated: 2026-12-27, during step 5.8 (the full hands-on test as staff and as a partner, before production). (“Step 4.1” means a step of phase 4; “4.1” alone is an item of section 4 below.)
 
 Labels: **[FB]** waits on Funded Beyond, **[Lawyer]** waits on legal review, **[Launch]** must be done before going live, **[Later]** planned for a later step or phase, **[Limit]** a known limit we accept for now, **[Dev]** development housekeeping.
 
@@ -230,6 +230,11 @@ For items 1.27–1.30 and 1.33–1.35 no final answer is needed before we build:
 | 4.100 | **More for the learned score, if wanted:** a stronger kind of model (for example decision trees) once there are thousands of cases; learning also from refunds and chargebacks on sales nobody reviewed (today it learns only from sales the rules held and staff decided); signals from shared IPs, devices and payment details between partners directly (today only through the rules that fired); a learned score for partners as well as sales; a chart per model of which signals count most; ranges on the comparison so a small number of cases is not over-read; an alert when the scoring model stops qualifying. | 4.15 | If wanted |
 | 4.101 | **Less work per platform event,** if 50 events a second is confirmed (1.47): about 95 ms of Events API time and 120 ms of database time an event today (5.131). Candidates: read the brand, plan and partner once per batch instead of once per event, and fewer round trips in the sale pipeline. | 5.3 | If the confirmed volume needs it |
 | 4.102 | **Monthly totals for long staff views:** the staff dashboard over 12 months reads 13.9 million rows of daily totals (8.9 s); a monthly roll-up would make it instant (5.138). | 5.3 | If staff need it faster |
+| 4.103 | **A partner's plan cannot be changed from the partner's own page;** staff go to Commission plans → Assignments. A plan picker on the partner page would save the trip. | 5.8 (hands-on test) | If staff want it |
+| 4.104 | **The Assign-plan dialog takes a referral code or ID, with no search by name** (the Move-trader dialog has one). | 5.8 (hands-on test) | If staff want it |
+| 4.105 | **A first-steps guide for a new owner** (connect the platform, a plan, a payout method, the invoice company details, an email service), shown until done. Planned for the production part of 5.8. | 5.8 (hands-on test) | Step 5.8 |
+| 4.106 | **Staff get no email about a new application or document to review** (the bell shows both at once, checked). An optional staff email digest if they want one. | 5.8 (hands-on test) | If staff want it |
+| 4.107 | **Approving a payment asks for no confirmation** (it only moves the money into the ledger; sending is what now asks). Add one if staff prefer. | 5.8 (hands-on test) | If staff want it |
 | 4.8 | **Partitioning the `clicks` table** once volume needs it (see 4.31, measured in step 5.3); tracker image size. | 1.3 | Reports / scale |
 | 4.12 | **About 230 hard-coded Tailwind palette colours** in Refferq's older pages; convert to theme tokens as those pages are rebuilt. | Theme | Ongoing |
 | 4.13 | **TypeScript 7** (the Go-based compiler) once Next.js supports it. | P0 | Later |
@@ -385,6 +390,8 @@ For items 1.27–1.30 and 1.33–1.35 no final answer is needed before we build:
 | 5.144 | **Free email plans are small:** about 800 emails a day across four services. When all are used up, emails wait for the next day instead of failing (a refused recipient is not tried elsewhere). Partner news to thousands of partners takes days; a paid plan on one service removes the wait. | 5.8 |
 | 5.145 | **Email services send by SMTP only** (all four free services offer it); no service's own API. The limits are counted by us; a service that counts differently says so with a quota error, and the next one sends. | 5.8 |
 | 5.146 | **The first admin's invitation is printed, not emailed** (`--print-link`): the email services are set up in the back office, which needs an admin first. | 5.8 |
+| 5.147 | **Partners cannot make their own promo codes;** their manager makes them in Coupons (by design: codes cost Funded Beyond money). | 5.8 (hands-on test) |
+| 5.148 | **The postback amount (`{amount}`) is empty unless staff allow sale amounts for that partner** (by design; the macro list says so). Seen in the hands-on test: `amt=` came empty, the commission and the rest filled. | 5.8 (hands-on test) |
 | 5.27 | **Passkeys are tied to the web address** (the relying party is the host of `NEXT_PUBLIC_APP_URL`). Changing the domain later means people add their passkeys again. | 2.10 |
 
 ## 6. Development housekeeping
@@ -433,6 +440,7 @@ For items 1.27–1.30 and 1.33–1.35 no final answer is needed before we build:
 | 6.51 | ~~**A readable copy of the database beside the full copies** (Funded Beyond's idea, 2026-12-27).~~ **Closed 2026-12-27:** `backup.sh` makes `text/<stamp>.sql.gz` (plain SQL, `pg_dump`) every night, kept `BACKUP_TEXT_KEEP_DAYS` (30); checked by loading it into an empty database (all 171 tables, the same counts). It does not replace the full copy and change log, which bring the database back to the minute. On staging since 2026-12-27 (commit `50fa4a1`): 60 KB beside a 4.6 MB full copy of the nearly empty database. | 5.8 |
 | 6.52 | **The outside watch for staging is on (2026-12-27):** Better Stack free plan, three monitors (portal with the database keyword, tracking links, Events API), every 3 minutes, email alerts. Alerting checked: Better Stack's *Send test alert* fails for this new account (in any browser), so a temporary monitor on a missing staging page went down, opened an incident and its email reached Funded Beyond; the monitor was then removed. Alerts then moved from the HR address to the alerts mailbox Funded Beyond chose (account email changed, confirmed; a second test incident logged the email to the new address). Adding more people to alerts needs a paid Responder licence. Left: Funded Beyond installs the phone app for push alerts (the duplicate monitor made during sign-up was removed); certificate-expiry alerts need a paid plan (not needed: Cloudflare renews, and a failure shows as down); production's three monitors when production is up. | 5.8 |
 | 6.53 | **The partner portal has not been walked on staging yet (2026-12-27).** The staging walkthrough covered the back office (all 42 pages, 800 px and phone width) and the public pages; staging has no partner yet, and a partner's sign-up and invitation need email, which waits on Mailjet (6.49). Once email works: apply as a test partner with an `@fundedbeyond.com` address (staging sends only there), approve it, sign in and walk `/affiliate/*` at 800 px and phone width, also in Spanish once it is switched on (1.21). The portal was walked locally at every step. | 3.29 | `docs/WORKLOG.md` (2026-12-26 entry, the staging walkthrough). |
+| 6.54 | **Two API test files switch Spanish on for the brand and put back what they saw** (`advertiser-portal`, `content-kit`); run at the same time, one can put back the other's “Spanish on”, which then stays in the test database. The Telegram test now accepts either language; a lasting fix is one shared helper that adds and removes only `es`. | 5.8 (hands-on test) |
 
 ---
 
@@ -442,6 +450,12 @@ Items listed as open by an earlier step that a later step resolved.
 
 | Item | Closed by |
 |---|---|
+| Hands-on test as staff and partner (2026-12-27), fixed: a promo code made with a partner's referral code failed with a server error (500); the field now takes the code (any case) or an ID, and an unknown code says so. Editing a code ignored a changed partner; it is now saved | 5.8 (2026-12-27) |
+| Hands-on test, fixed: sending payments through a provider went off at one click; it now asks first, listing each partner, account, provider and amount, and says whether real money moves | 5.8 (2026-12-27) |
+| Hands-on test, fixed: partners saw payment statuses in English (“Paid”, “Approved”…) on the Spanish portal; every status now has its translation | 5.8 (2026-12-27) |
+| Hands-on test, fixed: the partner's payout page said a new method is held “for 0 hours” when the hold is off; the sentence now leaves the hold out | 5.8 (2026-12-27) |
+| Hands-on test, fixed: negative amounts in CSV exports (a payment, -100.00) got a leading apostrophe meant for spreadsheet formulas; plain negative numbers now come through as numbers | 5.8 (2026-12-27) |
+| Hands-on test, fixed: the platform's registration hosts message did not say a port is not allowed; the Portal address example in Program settings now shows `affiliates.fundedbeyond.com` | 5.8 (2026-12-27) |
 | A stats test failed on GitHub's CI and not here (was 6.46): the test took "the first trader" of two without an order, and Postgres returned the other one there. It now takes the earliest sign-up | 5.8 (2026-12-27) |
 | Tracking domain and hosting decided (was 1.5): the portal and back office at `affiliates.fundedbeyond.com`, tracking links at `go.fundedbeyond.com`, the Events API at `affiliates-api.fundedbeyond.com` (staging: `-staging` after the first word), on Funded Beyond's own server with Coolify and Cloudflare (RUNBOOK part 8 A). Partners' own domains still need 3.18 | 5.8 (2026-12-26) |
 | The step 5.4 test stacks (Docker projects `fb-affiliates-bk` and `fb-affiliates-bk2`, the volumes `fb-affiliates-bk-away`, `fb-affiliates-bk-restore-1` and `fb-affiliates-bk-restore-files`, about 12 GB) were removed at Funded Beyond's request; `scripts/load/fill.sql` and RUNBOOK part 4 build them again (was 6.41) | 5.4 (2026-12-25) |

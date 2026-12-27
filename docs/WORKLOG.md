@@ -5,6 +5,34 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-27: P5 step 5.8, hands-on test as staff and as a partner
+
+Funded Beyond asked for a full test of the system the way people will use it: as an admin, and as a partner, every page and flow. Done on this computer on a new, empty database (`fb_manual`), with the Match-Trader simulator, the PayPal simulator and the local mail catcher, so nothing reached a real service. Signed in in the built-in browser: the owner on `localhost:3100`, partners on a second copy of the web app at `127.0.0.1:3101` (separate cookies). Passwords and the authenticator secret were made inside the page and never shown.
+
+**Flows done, end to end**
+
+- **Setup as owner:** Program settings, the Match-Trader (simulator) connection, two commission plans (15 % default, 20 % "Partner standard"), the PayPal (simulator) payout provider, partner payment requests, invoice company details.
+- **A partner from application to payment:** Lucía applied in Spanish; staff approved her with a reason (kept in her history); welcome email in Spanish. Plan assigned; her dashboard shows 20 %. A short link with campaign and sub-ID.
+- **Sales:** a trader came through her link and bought a $299 challenge ($59.80 commission); a second used her promo code on a $499 challenge less 10 % ($89.82). Right on both dashboards, Traders, the country map and Top partners. A refund on the platform reversed the first commission at once, with an email in Spanish.
+- **Money:** a PayPal method; a tax form (PDF) uploaded, opened and approved by staff; an ad hoc cycle, an adjustment with a reason, approval, sending through the PayPal simulator, *paid* after the provider check; the email, invoice `SB-2026-000001`, a statement that balances to $0.00; the money check on System health: all 5 checks pass. A second payment later checked the new send confirmation.
+- **Other features:** partner news in English and Spanish (arrived in her portal in Spanish), a banner and its embed code with her link, a postback to the simulator's receiver (arrived signed, with click ID, sub-ID, event, commission and order), a sub-affiliate through her link (placed under her, level 1), a staff member invited as Affiliate manager (forced to turn on two-step sign-in first; her menu leaves out staff and settings pages, `/admin/team` sends her back, and sending payouts is refused with 403 `payouts.execute`), a trader moved to another partner with a reason (history kept). The bell showed staff each new application and the tax form.
+- **Every page:** all 37 back-office pages and all 23 partner pages load with no failed request or error; the partner pages are in Spanish (a checker that walks the page's text found only the payment status, fixed below).
+
+**Fixed** (found by the test)
+
+- **Coupons:** making a code for a partner by referral code failed with a server error (500, the code was stored as an ID); the field takes the code (any case) or the ID, an unknown code is refused with its name, and the form shows the server's message. Editing a code now saves a changed partner.
+- **Sending payouts asks first:** *Send through providers* and a single transfer open a confirmation listing each partner, account, provider and amount, saying whether real money moves (a live provider) or not (a test account). Cancel sends nothing.
+- **Partner payment statuses** were shown in English on the Spanish portal; each now has its text and translation (*Pagado*, *Aprobado, pendiente de pago*, *Pasa al siguiente ciclo*…).
+- The payout page no longer says a new method is held "for 0 hours" when the hold is off.
+- **CSV exports:** a negative amount (-100.00) got the apostrophe meant to stop spreadsheet formulas; plain negative numbers now come through as numbers (unit test).
+- Smaller: the registration-hosts message says a port is not allowed; the Portal address example shows `affiliates.fundedbeyond.com`.
+
+Each fix was checked again in the rebuilt app. Recorded as open, none blocking: 4.103–4.107 and 5.147–5.148 (the plan cannot be changed from the partner page; no name search when assigning a plan; a first-steps guide for a new owner; no staff email for new applications; no confirmation on approving a payment; partners cannot make promo codes; the postback amount is empty unless staff share sale amounts).
+
+**Tests:** typecheck of every package and the linter pass; every package's unit and database tests pass; the web app's 950 unit tests and 606 API tests (6 skipped) and the 84 browser tests pass. The payouts browser test now goes through the new send confirmation (Cancel sends nothing, *Send it* sends). The run found two test faults, fixed, not the app's: the Telegram test expected an English reply from a Spanish-speaking partner while another test file had left Spanish on for the brand (it now accepts either; the race between the two files that switch Spanish on is 6.54), and the advertiser API test left its invoice settings behind (first number 7) when the brand had none, so the browser test's first invoice was numbered `-0007`; it now removes the settings it created. The two re-run after the fix, in order, pass. (The first full run had the web app, tracker, Events API and simulator stopped, so those API and browser tests could not reach them; they were run again with the services up.)
+
+---
+
 ## 2026-12-26: P5 step 5.8 (first part), deploying staging
 
 Steps 5.5–5.7 wait for the Match-Trader sandbox (expected 2026-12-28). Funded Beyond chose: their own KVM 8 server (next to the LMS) with Coolify, Cloudflare DNS on `fundedbeyond.com`, the portal at `affiliates.`, tracking links at `go.` and (our pick, to match) the Events API at `affiliates-api.`; staging with `-staging` after the first word; several free email services that switch when one runs out; a public repository for now, images built on GitHub only.

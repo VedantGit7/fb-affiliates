@@ -39,7 +39,7 @@ const FIELDS: {
   { key: 'programName', label: 'Programme name', help: 'Shown to partners in the portal and emails.' },
   { key: 'productName', label: 'Product name' },
   { key: 'websiteUrl', label: 'Website', placeholder: 'https://fundedbeyond.com' },
-  { key: 'portalSubdomain', label: 'Portal address', placeholder: 'partners.fundedbeyond.com' },
+  { key: 'portalSubdomain', label: 'Portal address', placeholder: 'affiliates.fundedbeyond.com' },
   { key: 'companyName', label: 'Company name', help: 'The legal name partners deal with.' },
   { key: 'companyLogo', label: 'Logo address', placeholder: 'https://…/logo.svg' },
 ];

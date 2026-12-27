@@ -5,12 +5,14 @@
  */
 
 const FORMULA = /^[=+\-@\t\r]/;
+/** A negative amount written as text (e.g. "-100.00"): a number to a spreadsheet, never a formula */
+const NEGATIVE_NUMBER = /^-\d+(\.\d+)?$/;
 
 /** One cell: neutralised if it could be read as a formula, quoted if it needs to be. */
 export function csvCell(value: unknown): string {
   if (value == null) return '';
   let s = value instanceof Date ? value.toISOString() : String(value);
-  if (typeof value === 'string' && FORMULA.test(s)) s = `'${s}`;
+  if (typeof value === 'string' && FORMULA.test(s) && !NEGATIVE_NUMBER.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }
 

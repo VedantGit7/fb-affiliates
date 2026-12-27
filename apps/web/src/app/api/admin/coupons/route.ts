@@ -8,6 +8,20 @@ import { prisma } from '@/lib/prisma';
 
 const log = logger('coupons');
 
+/**
+ * The partner a code belongs to, from what staff typed: a referral code (as partners and staff see it)
+ * or the internal ID. Empty: a code for the whole programme. Unknown: an answer staff can act on.
+ */
+async function partnerFor(value: unknown): Promise<{ id: string | null } | { error: string }> {
+  const v = typeof value === 'string' ? value.trim() : '';
+  if (!v) return { id: null };
+  const a = await prisma.affiliate.findFirst({
+    where: { OR: [{ id: v }, { referralCode: v.toUpperCase() }] },
+    select: { id: true },
+  });
+  return a ? { id: a.id } : { error: `No partner has the referral code ${v}` };
+}
+
 /** The signed-in staff member. The proxy and the permission check have already vetted them. */
 function signedInStaff(request: NextRequest) {
   const staff = staffContext(request);
@@ -100,6 +114,8 @@ async function handlePOST(request: NextRequest) {
     if (existing) {
       return NextResponse.json({ error: 'Coupon code already exists' }, { status: 400 });
     }
+    const partner = await partnerFor(affiliateId);
+    if ('error' in partner) return NextResponse.json({ error: partner.error }, { status: 400 });
 
     const coupon = await prisma.coupon.create({
       data: {
@@ -109,7 +125,7 @@ async function handlePOST(request: NextRequest) {
         discountValue,
         currency: currency || 'USD',
         maxUses: maxUses || null,
-        affiliateId: affiliateId || null,
+        affiliateId: partner.id,
         startsAt: startsAt ? new Date(startsAt) : null,
         expiresAt: expiresAt ? new Date(expiresAt) : null,
         createdBy: user.id,
@@ -159,6 +175,11 @@ async function handlePUT(request: NextRequest) {
     }
     if (updates.expiresAt) updates.expiresAt = new Date(updates.expiresAt);
     if (updates.startsAt) updates.startsAt = new Date(updates.startsAt);
+    if ('affiliateId' in body) {
+      const partner = await partnerFor(body.affiliateId);
+      if ('error' in partner) return NextResponse.json({ error: partner.error }, { status: 400 });
+      updates.affiliateId = partner.id;
+    }
 
     const coupon = await prisma.coupon.update({
       where: { id },

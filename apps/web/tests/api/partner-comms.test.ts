@@ -417,7 +417,9 @@ describe('the Telegram bot', () => {
     await sim('/telegram/_sim/block', { token, chatId: chatB });
     expect(await connected(b)).toBe(0);
     await connect(b, chatB);
-    expect((await say(chatB, '/stop')).reply).toContain('Disconnected');
+    // b's language is Spanish: the reply is in Spanish while the brand offers it (other test files
+    // switch it on for a while), else in English
+    expect((await say(chatB, '/stop')).reply).toMatch(/Disconnected|Desconectado/);
     expect(await connected(b)).toBe(0);
     await connect(b, chatB);
     expect((await b.client.request(ME, { method: 'DELETE' })).body.removed).toBe(true);

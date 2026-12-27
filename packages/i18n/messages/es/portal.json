@@ -1644,5 +1644,9 @@
   "Apply with one click": "Solicitar con un clic",
   "All listings": "Todas las fichas",
   "Join this brand": "Unirse a esta marca",
-  "Promote this offer": "Promocionar esta oferta"
+  "Promote this offer": "Promocionar esta oferta",
+  "Approved, waiting to be paid": "Aprobado, pendiente de pago",
+  "Carried to the next cycle": "Pasa al siguiente ciclo",
+  "To send": "Por enviar",
+  "Payments go to your default method{splitAllowed}. For your security, a method added after your first one must be confirmed from the email we send.": "Los pagos van a tu método predeterminado{splitAllowed}. Por tu seguridad, los métodos que añadas después del primero se confirman desde el correo que enviamos."
 }
