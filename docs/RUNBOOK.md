@@ -585,11 +585,26 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    do not open or change it. Make a project of our own, *Funded Beyond Affiliates*, with environments
    `staging` and `production`. In `staging`: New resource → Public repository → this repository,
    branch `main`, build pack *Docker Compose*, file `/deploy/coolify/docker-compose.yml`, server
-   `hostinger-mumbai-2`. Then:
+   `hostinger-mumbai-2`. As Coolify Cloud shows it (staging, 2026-12-27):
+   - New resource → *Public Git Repository*; destination: the `coolify` network (not the LMS's
+     `atlas-*` networks); repository `https://github.com/VedantGit7/fb-affiliates`.
+   - Its scan picks the root `docker-compose.yml` (the one for local development, which builds from
+     source): open *Docker Compose File* and pick `deploy/coolify/docker-compose.yml`, until
+     *Resolved file* reads `/deploy/coolify/docker-compose.yml`. Base directory `/`.
+   - Each domain is added with *Add domain* (service, domain, port). Coolify warns *Unrecognized
+     internal port*: the programs do listen there (web 3000, tracker 3200, api 3300): *Use this port
+     anyway*. It then adds a `www.` copy of each name by itself: delete those three (untick *Also
+     delete the DNS record*; there is none), since they have no DNS record and Cloudflare's free
+     certificate does not cover them.
+   - Coolify lists only the settings it finds in the services' `environment`; `IMAGE_PREFIX`,
+     `IMAGE_TAG`, `CLAMAV_REPLICAS` and the memory sizes are added as extra lines.
+   Then:
    - Domains: `web` → `https://affiliates-staging.fundedbeyond.com:3000`, `tracker` →
      `https://go-staging.fundedbeyond.com:3200`, `api` → `https://affiliates-api-staging.fundedbeyond.com:3300`
      (the port after the name only tells Coolify's proxy which port inside; visitors use 443).
-   - Environment variables (Developer view): the lines of `deploy/coolify/staging.env`. Coolify makes `SERVICE_PASSWORD_64_POSTGRES`, `SERVICE_REALBASE64_32_DATAKEY`
+   - Environment variables (Developer view): the lines of `deploy/coolify/staging.env`. The developer view
+     also shows the secrets Coolify made: change only these lines, and do it without reading the rest
+     out loud or into a document. Coolify makes `SERVICE_PASSWORD_64_POSTGRES`, `SERVICE_REALBASE64_32_DATAKEY`
      and the `SERVICE_HEX_64_*` secrets itself, once, and keeps them.
    - **Copy the database password and the data key into the password manager now** (the key is
      `DATA_ENCRYPTION_KEYS`, `k1:` and the data key): without them the backups cannot be read
