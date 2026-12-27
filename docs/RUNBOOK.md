@@ -677,8 +677,10 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    `https://go-staging.fundedbeyond.com/health`, `https://affiliates-api-staging.fundedbeyond.com/health`;
    certificate expiry warned 14 days before; alerts to the team's email and the phone app (or
    Telegram or Discord). It tells what System health cannot: that the whole site or server is down.
-   **Set up for staging (2026-12-27):** Better Stack, free plan, signed up with Funded Beyond's
-   work address. Three monitors, every 3 minutes from four regions, an incident after 1 minute of
+   **Set up for staging (2026-12-27):** Better Stack, free plan. The account (and so the alerts and
+   the emailed sign-in links) uses the alerts mailbox Funded Beyond chose, set under Account settings →
+   E-mail; the address is kept in Better Stack, not in this repository. On the free plan only the
+   account owner gets alerts: a second person who receives them is a paid *Responder* licence. Three monitors, every 3 minutes from four regions, an incident after 1 minute of
    failing, alerts by email: *Staging portal* (`/api/health` must contain `"db":"up"`, so a
    database that is down alerts too), *Staging tracking links* and *Staging Events API* (any answer
    that is not 2xx). The free plan has no certificate-expiry alerts; Cloudflare renews its own
