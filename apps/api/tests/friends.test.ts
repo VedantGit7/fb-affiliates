@@ -154,7 +154,8 @@ describe('the widget for the website', () => {
       log: quiet,
       limits: { ...limitsFromEnv({} as NodeJS.ProcessEnv), failuresPerIpPerMinute: 2 },
     });
-    const ip = `198.51.100.${1 + Math.floor(Math.random() * 250)}`;
+    // Its own documentation range: api.test.ts draws from 198.51.100.x, and the limit is per address
+    const ip = `203.0.113.${1 + Math.floor(Math.random() * 250)}`;
     const ask = () =>
       limited.request('/friends/view', { method: 'POST', headers: { authorization: 'Bearer x' } }, {
         incoming: { socket: { remoteAddress: ip } },
