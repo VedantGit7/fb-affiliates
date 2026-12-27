@@ -684,7 +684,10 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    that is not 2xx). The free plan has no certificate-expiry alerts; Cloudflare renews its own
    certificate, and a lapsed one on the server makes the addresses fail, which these monitors
    catch. Add push alerts with Better Stack's phone app, so an alert arrives when email does not.
-   Check: the monitors show *Up*; *Send test alert* on one reaches the inbox. Undo: pause or
+   Check: the monitors show *Up*, and an alert reaches the inbox. *Send test alert* failed for the
+   new account, so test with a temporary monitor on a missing page (`/alert-test-not-a-page` answers
+   404): within a minute it is *Down*, its incident log says *Sent an email to*, and the email
+   arrives; then remove that monitor (Configure → Remove). Undo: pause or
    delete the monitors in Better Stack. Production gets the same three, with its own names.
 9. **Backups away** (when the R2 bucket exists, open item 1.50): set `RESTIC_REPOSITORY`,
    `RESTIC_PASSWORD`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` and
