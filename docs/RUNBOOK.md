@@ -448,7 +448,7 @@ look at last night's data elsewhere):
 3. **Check:** `npx tsx scripts/ops/money.ts check` against it passes. Measured 2026-12-27 on the
    development database (109 MB, 171 tables, 107,295 rows): a 4.5 MB copy in 5 s, loaded into an
    empty database with no error, every table's count the same (the one row more in the original was
-   the backup's own System health row, written after the copy).
+   the backup's own System health row, written after the copy). On staging (nearly empty, 2026-12-27): 60 KB, beside a 4.6 MB full copy.
 4. Then, as above, step 5 and 6 (start, a full copy at once, the checks), with the sales after
    last night read again from the platform.
 
