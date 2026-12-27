@@ -553,8 +553,9 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
 **What Funded Beyond does (once)**
 
 1. **GitHub:** the repository (`github.com/VedantGit7/fb-affiliates`, created 2026-12-26; public for now, private later), with Actions on. The images it
-   publishes must be readable by the server: make the packages public (Packages → package settings),
-   or give Coolify a registry login with a token that can only read packages.
+   publishes must be readable by the server: they are public while the repository is (checked
+   2026-12-27: `ghcr.io/vedantgit7/fb-affiliates-*` pull without a login). When the repository goes
+   private, give Coolify a registry login with a token that can only read packages.
 2. **Cloudflare:** the DNS records below, and its settings.
 3. **Coolify:** two resources (staging first). The settings and secrets are typed into Coolify,
    never into chat, a document or the repository.
