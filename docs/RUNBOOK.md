@@ -584,8 +584,7 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    - Domains: `web` → `https://affiliates-staging.fundedbeyond.com:3000`, `tracker` →
      `https://go-staging.fundedbeyond.com:3200`, `api` → `https://affiliates-api-staging.fundedbeyond.com:3300`
      (the port after the name only tells Coolify's proxy which port inside; visitors use 443).
-   - Environment variables (Developer view): the lines of `deploy/coolify/staging.env`, with
-     `<owner>` replaced. Coolify makes `SERVICE_PASSWORD_64_POSTGRES`, `SERVICE_REALBASE64_32_DATAKEY`
+   - Environment variables (Developer view): the lines of `deploy/coolify/staging.env`. Coolify makes `SERVICE_PASSWORD_64_POSTGRES`, `SERVICE_REALBASE64_32_DATAKEY`
      and the `SERVICE_HEX_64_*` secrets itself, once, and keeps them.
    - **Copy the database password and the data key into the password manager now** (the key is
      `DATA_ENCRYPTION_KEYS`, `k1:` and the data key): without them the backups cannot be read
@@ -597,6 +596,9 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    - **A Cloudflare Tunnel** (Coolify supports it): ports 80 and 443 closed to the internet.
    - **A firewall rule** that lets 80 and 443 in only from [Cloudflare's addresses](https://www.cloudflare.com/ips/).
      Docker's published ports pass by `ufw`: the rule goes in iptables' `DOCKER-USER` chain.
+   **Already in place (seen 2026-12-27):** the server's Hostinger firewall group lets 80 and 443 in
+   only from Cloudflare's addresses, and SSH only from a short list. It sits outside the server, so
+   Docker cannot pass by it. Only the check below is left, once staging is up.
    Check: `curl -k --resolve affiliates-staging.fundedbeyond.com:443:<server address> https://affiliates-staging.fundedbeyond.com/api/health`
    from outside must **fail**, and the same through Cloudflare (without `--resolve`) answers `ok`.
 6. **The first admin**, from Coolify's terminal on the `web` container:
