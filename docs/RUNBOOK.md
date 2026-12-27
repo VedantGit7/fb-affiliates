@@ -677,6 +677,15 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    `https://go-staging.fundedbeyond.com/health`, `https://affiliates-api-staging.fundedbeyond.com/health`;
    certificate expiry warned 14 days before; alerts to the team's email and the phone app (or
    Telegram or Discord). It tells what System health cannot: that the whole site or server is down.
+   **Set up for staging (2026-12-27):** Better Stack, free plan, signed up with Funded Beyond's
+   work address. Three monitors, every 3 minutes from four regions, an incident after 1 minute of
+   failing, alerts by email: *Staging portal* (`/api/health` must contain `"db":"up"`, so a
+   database that is down alerts too), *Staging tracking links* and *Staging Events API* (any answer
+   that is not 2xx). The free plan has no certificate-expiry alerts; Cloudflare renews its own
+   certificate, and a lapsed one on the server makes the addresses fail, which these monitors
+   catch. Add push alerts with Better Stack's phone app, so an alert arrives when email does not.
+   Check: the monitors show *Up*; *Send test alert* on one reaches the inbox. Undo: pause or
+   delete the monitors in Better Stack. Production gets the same three, with its own names.
 9. **Backups away** (when the R2 bucket exists, open item 1.50): set `RESTIC_REPOSITORY`,
    `RESTIC_PASSWORD`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` and
    `BACKUP_COPY_COMMAND` (in `production.env`); once, from the `backup` container: `restic init`.
