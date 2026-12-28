@@ -5,6 +5,12 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-28: P5 step 5.8, ZeptoMail sends email for staging too
+
+Funded Beyond asked for Zoho as a second email service. Zoho Mail's free plan has no SMTP sending, so this is ZeptoMail, Zoho's transactional service, in the account the LMS already uses (India region, prepaid credits shared with the LMS, auto top-up off). Set up in Chrome: a separate agent `fb-affiliates-staging` with its own SMTP token; the already verified `fundedbeyond.com` linked to it (no new DNS records); the LMS's sender `no-reply@fundedbeyond.com` shared with our agent, as Funded Beyond chose (ZeptoMail lists an address once; the LMS's agent stays on it). Funded Beyond pasted the token into Email services; the service is second after Brevo, sends as `no-reply@fundedbeyond.com`, with no limits (their choice). *Send test email* reached the signed-in admin's mailbox, *Delivered* in the agent's log; then switched on. No code change: the service is added as *Other (SMTP)*. Steps in `RUNBOOK.md` part 8 item 7; open item 6.49.
+
+---
+
 ## 2026-12-28: P5 step 5.8, staging backups copied to Backblaze B2
 
 Funded Beyond chose Backblaze B2 for the copies away (free 10 GB, no card, a different company from Cloudflare; open item 1.50).

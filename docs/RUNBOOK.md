@@ -685,6 +685,15 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    Email services: SMTP server `smtp-relay.brevo.com`, port 587, *TLS from the start* off, User the
    SMTP login Brevo shows, the key as password, **Send as `partners@mail.fundedbeyond.com`**, 300 a
    day. A sender Brevo has not verified is refused with *451 Invalid from*.
+   **Added for staging (2026-12-28): ZeptoMail**, second after Brevo, in the ZeptoMail account the
+   LMS uses (zeptomail.zoho.in; its credits are shared with the LMS). Agents → *Add agent*
+   `fb-affiliates-staging` (not sandbox) → *Associate Domain* `fundedbeyond.com` (already verified,
+   no new records). Configuration → Email → `fundedbeyond.com` → the sender `no-reply@fundedbeyond.com`
+   → its pencil → add our agent beside the LMS's (an address can be listed once only; never remove
+   the LMS's agent). The agent's SMTP/API tab: server `smtp.zeptomail.in`, 587, user `emailapikey`,
+   password its *Password 1* (our agent's own; deleting it leaves the LMS alone). In Email services:
+   *Other (SMTP)*, those details, **Send as `no-reply@fundedbeyond.com`**, no limits. Check the
+   agent's Logs for *Delivered* after *Send test email*.
 8. **The outside watch:** in Better Stack, a monitor for each address, every 3 minutes, expecting
    200: `https://affiliates-staging.fundedbeyond.com/api/health`,
    `https://go-staging.fundedbeyond.com/health`, `https://affiliates-api-staging.fundedbeyond.com/health`;
