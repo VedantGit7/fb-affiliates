@@ -15,7 +15,11 @@ Funded Beyond signed in to a Brevo account of its own (not the LMS's) and asked 
 
 **Checked on staging:** *Send test email* went through and Brevo was switched on. At Funded Beyond's request `EMAIL_ONLY_TO` in Coolify also allows one outside test mailbox (6.55; the address is not written here); staging redeployed, health 200. A test partner applied with that mailbox and was approved in the back office: the email log shows "Application received" and "Welcome to the Funded Beyond partner program" sent through Brevo, plus the "Email: fine again" alert to staff. Funded Beyond confirmed both partner emails arrived in the inbox, not spam. Waiting alerts from before go out on their next try.
 
-**Still open:** sign in as the test partner and walk the portal (6.53); Mailjet's review (6.49); push `7e59d98` (6.56); take the test mailbox out of `EMAIL_ONLY_TO` afterwards (6.55).
+**Partner portal walked on staging (6.53, closed):** signed in as the test partner (password made in the page, never shown); all 22 `/affiliate/*` pages at 800 px and at phone width (375 px) load with no error, no missing page and nothing wider than the screen, and the phone menu opens. The default link `go-staging…/r/<code>` answered 302 to `fundedbeyond.com` with a click ID and the partner's code, and the partner's Reports showed 1 click for the day.
+
+**Published:** pushed to `main` (`bfb77c2`, with `7e59d98`); CI run 52256444540 passed (check, integration, images); staging redeployed from the new images, health 200 on all three addresses, `X-Robots-Tag: noindex` still sent.
+
+**Still open:** Mailjet's review (6.49); take the test mailbox out of `EMAIL_ONLY_TO` afterwards (6.55).
 
 ---
 
