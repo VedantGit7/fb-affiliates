@@ -726,6 +726,12 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
      `sh /scripts/backup.sh copy` and `restic snapshots`. Then System health's backups card turns
      green (*and copied away*). Check a restore from B2 as in part 4 (*Restore*), with
      `restic restore latest --target /restore-check`.
+   **Set up for staging (2026-12-28):** bucket `fb-affiliates-staging-backups`, B2 EU Central
+   (`s3.eu-central-003.backblazeb2.com`), host name `fb-staging`; the store was made with
+   `restic init` in the backup container's terminal in Coolify (Terminal → the `backup-…`
+   container → Shell). Checked: first copy 58 MiB in 12 s; `restic restore latest --target /tmp/rc`
+   then `diff -rq /backups /tmp/rc/backups` showed no difference; `restic check`: no errors;
+   `sh /scripts/backup.sh now` ended *copied away: true*.
 
 **How to check it worked**
 

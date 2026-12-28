@@ -5,6 +5,18 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-28: P5 step 5.8, staging backups copied to Backblaze B2
+
+Funded Beyond chose Backblaze B2 for the copies away (free 10 GB, no card, a different company from Cloudflare; open item 1.50).
+
+**Found and fixed first:** the copies away were never cleaned up, so B2 would fill and then refuse new copies; the production settings named a weekly prune that nothing ran. `BACKUP_PRUNE_COMMAND` now runs after the nightly copy has gone away, on `BACKUP_PRUNE_WEEKDAY` (default Sunday); a failed cleanup is logged and retried and the backup still counts; `backup.sh prune` runs it by hand. `BACKUP_COPY_MINUTES` now reaches the backup service too. Checked in `postgres:17-alpine` with stand-in commands (cleanup on its day, not on another day, a failed cleanup keeps the backup good, a failed copy skips the cleanup). Committed (`0754596`), not pushed yet (6.57).
+
+**Set up on staging:** Funded Beyond made the B2 account, the bucket `fb-affiliates-staging-backups` (EU Central; the server is in Mumbai), its 30-day keeping of prior versions and a key for that bucket only, and typed the key and the restic password into Coolify (only their lengths were checked). The repository address, copy command, 15-minute interval and weekly cleanup were set in Coolify; staging redeployed, health 200. In the backup container: `restic init`, a first copy (58 MiB, 12 s), a restore from B2 into a scratch folder that matched `/backups` file for file, both nightly dumps unpacking, `restic check` with no errors, the scratch folder removed, and a full backup ending *copied away: true*. Steps in `RUNBOOK.md` part 8 item 9.
+
+**Still open:** push `0754596` so the cleanup and the 15-minute interval are active (6.57); production gets its own bucket and key.
+
+---
+
 ## 2026-12-28: P5 step 5.8, Brevo sends email for staging
 
 Funded Beyond signed in to a Brevo account of its own (not the LMS's) and asked for it to be set up.
