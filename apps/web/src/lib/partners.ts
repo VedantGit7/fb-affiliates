@@ -37,7 +37,14 @@ export interface StatusChangeResult {
  */
 export async function changePartnerStatus(
   db: Db,
-  input: { affiliateId: string; to: PartnerStatus; reason?: string | null; actorId: string | null },
+  input: {
+    affiliateId: string;
+    to: PartnerStatus;
+    reason?: string | null;
+    actorId: string | null;
+    /** Only from this status (a partner deciding on an application: it must still be waiting) */
+    onlyFrom?: StoredStatus;
+  },
 ): Promise<StatusChangeResult> {
   const reason = input.reason?.trim() || null;
   return db.$transaction(async (tx) => {
@@ -49,6 +56,13 @@ export async function changePartnerStatus(
       select: { userId: true, approvedAt: true, status: true, user: { select: { email: true, name: true } } },
     });
     const from = a.status as StoredStatus;
+    if (input.onlyFrom && from !== input.onlyFrom)
+      return {
+        affiliateId: input.affiliateId,
+        ok: false,
+        error: 'This application has already been decided',
+        from,
+      };
     const error = checkStatusChange(from, input.to, reason);
     if (error) return { affiliateId: input.affiliateId, ok: false, error, from };
     const firstApproval = input.to === 'ACTIVE' && !a.approvedAt;

@@ -449,6 +449,27 @@ export const TEMPLATES: readonly TemplateDef[] = [
     }),
   }),
   def({
+    key: 'sub_application',
+    label: 'Sub-affiliate applied',
+    description:
+      'Sent to a partner when someone applies through their sub or invite link and partners may approve their own sub-affiliates.',
+    audience: 'partner',
+    category: 'account',
+    sample: { name: 'Alex Morgan', subName: 'Sam Rivera', appliedAt: '2026-12-01T09:30:00Z' },
+    render: (d, { appUrl, tr }) => ({
+      subject: tr('Someone applied to join under you'),
+      heading: tr('Hello {name}', { name: first(d.name, tr) }),
+      paragraphs: [
+        tr(
+          '{sub} applied to join the partner program through your link. You can approve or decline the application on your Sub-affiliates page.',
+          { sub: str(d.subName) },
+        ),
+      ],
+      facts: [[tr('Applied'), day(d.appliedAt, tr.locale)]],
+      action: { label: tr('Review the application'), url: `${appUrl}/affiliate/subs` },
+    }),
+  }),
+  def({
     key: 'partner_suspended',
     label: 'Account suspended',
     description: 'Sent when a partner account is suspended.',
@@ -1156,6 +1177,11 @@ export const NOTICES: Record<string, Notice> = {
       d.referralCode ? tr('Your partner code is {code}.', { code: str(d.referralCode) }) : '',
   },
   partner_reactivated: { category: 'account', url: partnerPage('') },
+  sub_application: {
+    category: 'account',
+    url: partnerPage('/subs'),
+    body: (d, tr) => tr('{sub} is waiting for your decision.', { sub: str(d.subName) }),
+  },
   document_approved: { category: 'account', url: partnerPage('/compliance') },
   document_rejected: {
     category: 'account',

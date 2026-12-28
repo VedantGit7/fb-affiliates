@@ -1149,6 +1149,8 @@ model Brand {
   autoApproveAffiliates  Boolean          @default(false) @map("auto_approve_affiliates")
   // Only people with an invite link can apply (BEY-6)
   inviteOnly             Boolean          @default(false) @map("invite_only")
+  // The partner a sub-affiliate applied under (their master) may approve or decline them, as staff can
+  subApprovalByMaster    Boolean          @default(true) @map("sub_approval_by_master")
   // Fraud review thresholds, risk bands and extra hold days (FRD-3, FRD-4); see @fb/engine fraud
   fraudSettings          Json             @default("{}") @map("fraud_settings")
   // Applications approved automatically when one of these rules matches (BEY-6), see

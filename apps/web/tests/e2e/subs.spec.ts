@@ -5,8 +5,9 @@
  * the chain.
  */
 import { randomBytes } from 'node:crypto';
+import { DEFAULT_BRAND_ID } from '@fb/db';
 import { expect, type Page, test } from '@playwright/test';
-import { cleanup, createTestUser, prisma, setPartnerStatus, trackUser } from '../helpers/db';
+import { cleanup, createTestUser, prisma, setPartnerStatus, signupFields, trackUser } from '../helpers/db';
 import { BASE_URL, testIp, uniqueEmail } from '../helpers/env';
 import { secretFromOtpauthUri, totp } from '../helpers/totp';
 import { pickCountry } from '../helpers/ui';
@@ -158,4 +159,132 @@ test('a partner invites a sub, staff see and move them, and the simulator shows 
   await expect(level1.getByTestId('sim-total')).toHaveText('$2.00');
   await expect(page.getByTestId('sim-chain-total')).toContainText('$22.00');
   await expect(page.getByTestId('sim-warning')).toHaveCount(0);
+});
+
+test('a partner approves one applicant and declines another; staff can turn it off', async ({
+  page,
+  browser,
+}) => {
+  const saved = await prisma.brand.findUniqueOrThrow({
+    where: { id: DEFAULT_BRAND_ID },
+    select: { autoApproveAffiliates: true, subApprovalByMaster: true },
+  });
+  await prisma.brand.update({
+    where: { id: DEFAULT_BRAND_ID },
+    data: { autoApproveAffiliates: false, subApprovalByMaster: true },
+  });
+  try {
+    const master = await createTestUser({ role: 'AFFILIATE', status: 'ACTIVE', prefix: 'e2e-subapp' });
+    if (!master.affiliate) throw new Error('no affiliate');
+    const code = master.affiliate.referralCode;
+    // Two people apply through the partner's sub link
+    const names = [`Ana Apply ${run}`, `Dan Decline ${run}`];
+    for (const n of names) {
+      const ctx = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': testIp() } });
+      const email = uniqueEmail(`e2e-subapp-${run}`);
+      const r = await ctx.request.post(`${BASE_URL}/api/auth/register`, {
+        headers: { origin: BASE_URL },
+        data: { name: n, email, password: 'a-long-password-1', sub: code, ...(await signupFields()) },
+      });
+      expect(r.ok()).toBe(true);
+      const u = await prisma.user.findUniqueOrThrow({ where: { email } });
+      trackUser(u.id);
+      await ctx.close();
+    }
+
+    const partnerContext = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': testIp() } });
+    const pp = await partnerContext.newPage();
+    expect(
+      (await post(pp, '/api/auth/sign-in/email', { email: master.email, password: master.password })).ok(),
+    ).toBe(true);
+    await pp.goto(`${BASE_URL}/affiliate/subs`);
+    const card = pp.getByTestId('sub-approvals');
+    await expect(card).toContainText('Waiting for your decision');
+    await expect(pp.getByTestId('pending-sub')).toHaveCount(2);
+
+    for (const width of [800, 375]) {
+      await pp.setViewportSize({ width, height: 900 });
+      await expect(card).toBeVisible();
+      expect(
+        await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBeLessThanOrEqual(0);
+    }
+    await pp.setViewportSize({ width: 1280, height: 900 });
+
+    await pp
+      .getByTestId('pending-sub')
+      .filter({ hasText: names[0] })
+      .getByRole('button', { name: 'Approve' })
+      .click();
+    await expect(pp.getByText(`${names[0]} is approved and can sign in now`)).toBeVisible();
+    await expect(pp.getByTestId('pending-sub')).toHaveCount(1);
+
+    await pp
+      .getByTestId('pending-sub')
+      .filter({ hasText: names[1] })
+      .getByRole('button', { name: 'Decline' })
+      .click();
+    const dialog = pp.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'Decline' })).toBeDisabled();
+    await dialog.getByLabel('Reason').fill('Not active in trading');
+    await dialog.getByRole('button', { name: 'Decline' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(card).toBeHidden();
+
+    const subs = await prisma.affiliate.findMany({
+      where: { masterId: master.affiliate.id },
+      include: { user: { select: { name: true } } },
+    });
+    expect(subs.find((s) => s.user.name === names[0])?.status).toBe('ACTIVE');
+    expect(subs.find((s) => s.user.name === names[1])).toMatchObject({
+      status: 'REJECTED',
+      statusReason: 'Not active in trading',
+    });
+
+    // Staff turn it off on the Partners page: the partner then only sees who waits
+    const staff = await createTestUser({ role: 'ADMIN', staffRole: 'super_admin', prefix: 'e2e-subapp-s' });
+    await page.context().setExtraHTTPHeaders({ 'x-forwarded-for': testIp() });
+    expect(
+      (await post(page, '/api/auth/sign-in/email', { email: staff.email, password: staff.password })).ok(),
+    ).toBe(true);
+    const enable = await (
+      await post(page, '/api/auth/two-factor/enable', { password: staff.password })
+    ).json();
+    expect(
+      (
+        await post(page, '/api/auth/two-factor/verify-totp', {
+          code: totp(secretFromOtpauthUri(enable.totpURI)),
+        })
+      ).ok(),
+    ).toBe(true);
+    await page.goto(`${BASE_URL}/admin/partners?tab=queue`);
+    const sw = page.getByRole('switch', { name: 'Partners approve their sub-affiliates' });
+    await expect(sw).toBeChecked();
+    await sw.click();
+    await expect(page.getByText('Only staff approve sub-affiliates', { exact: true })).toBeVisible();
+    expect(
+      (await prisma.brand.findUniqueOrThrow({ where: { id: DEFAULT_BRAND_ID } })).subApprovalByMaster,
+    ).toBe(false);
+
+    const ctx = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': testIp() } });
+    const email = uniqueEmail(`e2e-subapp-${run}`);
+    await ctx.request.post(`${BASE_URL}/api/auth/register`, {
+      headers: { origin: BASE_URL },
+      data: {
+        name: `Sue Staff ${run}`,
+        email,
+        password: 'a-long-password-1',
+        sub: code,
+        ...(await signupFields()),
+      },
+    });
+    trackUser((await prisma.user.findUniqueOrThrow({ where: { email } })).id);
+    await ctx.close();
+    await pp.reload();
+    await expect(card).toContainText('Waiting for approval');
+    await expect(card.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+    await partnerContext.close();
+  } finally {
+    await prisma.brand.update({ where: { id: DEFAULT_BRAND_ID }, data: saved });
+  }
 });

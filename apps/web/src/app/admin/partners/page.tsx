@@ -178,6 +178,7 @@ function PartnersGrid() {
   const [busy, setBusy] = useState(false);
   const [autoApprove, setAutoApprove] = useState<boolean | null>(null);
   const [inviteOnly, setInviteOnly] = useState(false);
+  const [masterApproves, setMasterApproves] = useState(true);
   const [binaryPlacement, setBinaryPlacement] = useState('OFF');
   const [invites, setInvites] = useState<{
     invites: Invite[];
@@ -261,6 +262,7 @@ function PartnersGrid() {
       .then((b) => {
         setAutoApprove(typeof b.autoApprove === 'boolean' ? b.autoApprove : null);
         setInviteOnly(b.inviteOnly === true);
+        setMasterApproves(b.masterApproves !== false);
         if (typeof b.binaryPlacement === 'string') setBinaryPlacement(b.binaryPlacement);
       })
       .catch(() => {});
@@ -408,6 +410,23 @@ function PartnersGrid() {
       await post('/api/admin/partner-settings', { method: 'PUT', body: JSON.stringify({ inviteOnly: on }) });
       setInviteOnly(on);
       toast.success(on ? 'Only people with an invite link can sign up' : 'Anyone can sign up');
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  async function toggleMasterApproves(on: boolean) {
+    try {
+      await post('/api/admin/partner-settings', {
+        method: 'PUT',
+        body: JSON.stringify({ masterApproves: on }),
+      });
+      setMasterApproves(on);
+      toast.success(
+        on
+          ? 'Partners can approve the sub-affiliates who apply under them'
+          : 'Only staff approve sub-affiliates',
+      );
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -615,6 +634,22 @@ function PartnersGrid() {
               checked={inviteOnly}
               disabled={!can('settings.manage')}
               onCheckedChange={toggleInviteOnly}
+            />
+          </CardContent>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-sm">
+            <div className="min-w-0 flex-[1_1_18rem]">
+              <div className="font-medium">Partners approve their sub-affiliates</div>
+              <div className="text-muted-foreground">
+                {masterApproves
+                  ? 'On: someone who applies through a partner’s sub or invite link can be approved or declined by that partner, or by you. You are told when a partner decides.'
+                  : 'Off: only staff approve sub-affiliates; partners see that they are waiting.'}
+              </div>
+            </div>
+            <Switch
+              aria-label="Partners approve their sub-affiliates"
+              checked={masterApproves}
+              disabled={!can('settings.manage')}
+              onCheckedChange={toggleMasterApproves}
             />
           </CardContent>
           <CardContent className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-sm">

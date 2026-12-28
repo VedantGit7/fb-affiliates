@@ -215,5 +215,10 @@
   "Set up your advertiser login": "Configura tu acceso de anunciante",
   "You have been given a login to see the results and invoices of {advertiser}.": "Te han dado un acceso para ver los resultados y las facturas de {advertiser}.",
   "your company": "tu empresa",
-  "Use the button below to choose your password. The link expires in 1 hour; ask your contact for a new one if it has.": "Usa el botón de abajo para elegir tu contraseña. El enlace caduca en 1 hora; si ha caducado, pide uno nuevo a tu contacto."
+  "Use the button below to choose your password. The link expires in 1 hour; ask your contact for a new one if it has.": "Usa el botón de abajo para elegir tu contraseña. El enlace caduca en 1 hora; si ha caducado, pide uno nuevo a tu contacto.",
+  "Someone applied to join under you": "Alguien se ha registrado bajo tu cuenta",
+  "{sub} applied to join the partner program through your link. You can approve or decline the application on your Sub-affiliates page.": "{sub} solicitó unirse al programa de socios con tu enlace. Puedes aprobar o rechazar la solicitud en tu página de Subafiliados.",
+  "Applied": "Fecha de solicitud",
+  "Review the application": "Revisar la solicitud",
+  "{sub} is waiting for your decision.": "{sub} espera tu decisión."
 }

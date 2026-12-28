@@ -130,6 +130,61 @@ export async function notifyApplication(affiliateId: string, name: string, autoA
     url: `/admin/partners/${encodeURIComponent(affiliateId)}`,
     dedupeKey: `application:${affiliateId}`,
   });
+  await tellMaster(affiliateId);
+}
+
+/**
+ * Someone applied under a partner (through their sub or invite link): when the program lets
+ * partners decide on their sub-affiliates, the partner gets an email and a notification.
+ */
+async function tellMaster(affiliateId: string): Promise<void> {
+  try {
+    const sub = await prisma.affiliate.findUnique({
+      where: { id: affiliateId },
+      select: {
+        createdAt: true,
+        status: true,
+        brand: { select: { subApprovalByMaster: true } },
+        user: { select: { name: true } },
+        master: {
+          select: { id: true, status: true, userId: true, user: { select: { email: true, name: true } } },
+        },
+      },
+    });
+    const m = sub?.master;
+    if (!sub || !m || sub.status !== 'PENDING' || m.status !== 'ACTIVE' || !sub.brand.subApprovalByMaster)
+      return;
+    await notify({
+      kind: 'sub_application',
+      to: m.user.email,
+      userId: m.userId,
+      affiliateId: m.id,
+      data: { name: m.user.name, subName: sub.user.name, appliedAt: sub.createdAt.toISOString() },
+    });
+  } catch (e) {
+    log.error('sub application notice could not be made', e);
+  }
+}
+
+/** A partner approved or declined a sub-affiliate: staff who approve partners are told. */
+export async function notifySubDecided(input: {
+  subId: string;
+  subName: string;
+  masterCode: string;
+  status: 'ACTIVE' | 'REJECTED';
+}): Promise<void> {
+  await tellStaff({
+    permission: 'affiliates.approve',
+    affiliateId: input.subId,
+    category: 'applications',
+    kind: 'staff.sub_decided',
+    title:
+      input.status === 'ACTIVE'
+        ? `${input.masterCode} approved their sub-affiliate ${input.subName}`
+        : `${input.masterCode} declined their sub-affiliate ${input.subName}`,
+    url: `/admin/partners/${encodeURIComponent(input.subId)}`,
+    dedupeKey: `sub-decided:${input.subId}`,
+  });
 }
 
 /** A partner uploaded a compliance document to review. */

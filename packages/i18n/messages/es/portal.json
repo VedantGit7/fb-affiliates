@@ -1648,5 +1648,20 @@
   "Approved, waiting to be paid": "Aprobado, pendiente de pago",
   "Carried to the next cycle": "Pasa al siguiente ciclo",
   "To send": "Por enviar",
-  "Payments go to your default method{splitAllowed}. For your security, a method added after your first one must be confirmed from the email we send.": "Los pagos van a tu método predeterminado{splitAllowed}. Por tu seguridad, los métodos que añadas después del primero se confirman desde el correo que enviamos."
+  "Payments go to your default method{splitAllowed}. For your security, a method added after your first one must be confirmed from the email we send.": "Los pagos van a tu método predeterminado{splitAllowed}. Por tu seguridad, los métodos que añadas después del primero se confirman desde el correo que enviamos.",
+  "{name} is approved and can sign in now": "Solicitud de {name} aprobada: ya puede iniciar sesión",
+  "Waiting for your decision": "Pendientes de tu decisión",
+  "These people applied through your link. Approve the ones you want in your team: they can then sign in and their links track. Funded Beyond can also decide, and can still review a partner later.": "Estas personas se registraron con tu enlace. Aprueba a las que quieras en tu equipo: así podrán iniciar sesión y sus enlaces empezarán a registrar visitas. Funded Beyond también puede decidir y puede revisar a un socio más adelante.",
+  "These people applied through your link. Funded Beyond reviews each application.": "Estas personas se registraron con tu enlace. Funded Beyond revisa cada solicitud.",
+  "Applied {date}": "Solicitud del {date}",
+  "Approve": "Aprobar",
+  "Decline": "Rechazar",
+  "Applied from {where}, not the country they gave. Check before you approve.": "Se registró desde {where}, no desde el país que indicó. Compruébalo antes de aprobar.",
+  "Traffic from": "Tráfico de",
+  "Website": "Sitio web",
+  "{name}’s application is declined": "La solicitud de {name} ha sido rechazada",
+  "Decline {name}?": "¿Rechazar a {name}?",
+  "They get an email that their application was not approved. Your reason is kept for Funded Beyond; they are not shown it.": "Recibirá un correo indicando que su solicitud no fue aprobada. Tu motivo se guarda para Funded Beyond; no se le muestra.",
+  "Reason": "Motivo",
+  "Applied from {where}, not the country they gave.": "Se registró desde {where}, no desde el país que indicó."
 }

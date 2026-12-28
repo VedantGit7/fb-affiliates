@@ -40,6 +40,12 @@ async function register(link: { sub?: string; invite?: string } = {}) {
   return { ...r, user, affiliate: user?.affiliates[0] ?? null };
 }
 
+/** The partner and person a sign-up made (the test fails if it made none). */
+function made(r: Awaited<ReturnType<typeof register>>) {
+  if (!r.affiliate || !r.user) throw new Error(`No partner made (${r.status})`);
+  return { sub: r.affiliate, email: r.user.email };
+}
+
 beforeAll(async () => {
   [admin, analyst] = await Promise.all([signInStaff('super_admin'), signInStaff('analyst')]);
   [a, b] = await Promise.all([partner(), partner()]);
@@ -180,6 +186,191 @@ describe('joining as a sub-affiliate (MT-1, BEY-6)', () => {
 
     await admin.client.request('/api/admin/partner-settings', { method: 'PUT', json: { inviteOnly: false } });
     expect((await register()).status).toBe(200);
+  });
+});
+
+describe('partners decide on the sub-affiliates who apply under them', () => {
+  let saved: { autoApproveAffiliates: boolean; subApprovalByMaster: boolean; autoApproveRules: unknown };
+  beforeAll(async () => {
+    saved = await prisma.brand.findUniqueOrThrow({
+      where: { id: DEFAULT_BRAND_ID },
+      select: { autoApproveAffiliates: true, subApprovalByMaster: true, autoApproveRules: true },
+    });
+    await prisma.brand.update({
+      where: { id: DEFAULT_BRAND_ID },
+      data: { autoApproveAffiliates: false, autoApproveRules: [] },
+    });
+  });
+  afterAll(async () => {
+    await prisma.brand.update({
+      where: { id: DEFAULT_BRAND_ID },
+      data: {
+        autoApproveAffiliates: saved.autoApproveAffiliates,
+        subApprovalByMaster: saved.subApprovalByMaster,
+        autoApproveRules: saved.autoApproveRules as object,
+      },
+    });
+  });
+
+  it('lets only staff who manage settings turn it on and off', async () => {
+    expect(
+      (
+        await analyst.client.request('/api/admin/partner-settings', {
+          method: 'PUT',
+          json: { masterApproves: false },
+        })
+      ).status,
+    ).toBe(403);
+    const on = await admin.client.request('/api/admin/partner-settings', {
+      method: 'PUT',
+      json: { masterApproves: true },
+    });
+    expect(on.status).toBe(200);
+    expect(on.body.masterApproves).toBe(true);
+    expect((await analyst.client.request('/api/admin/partner-settings')).body.masterApproves).toBe(true);
+  });
+
+  it('tells the partner, shows the application, and lets them approve it', async () => {
+    const r = await register({ sub: a.affiliate.referralCode });
+    expect(r.status).toBe(200);
+    expect(r.affiliate).toMatchObject({ masterId: a.affiliate.id, status: 'PENDING' });
+    const { sub, email } = made(r);
+
+    // The partner gets an email (and so a notification) about it
+    const mail = await prisma.emailMessage.findFirst({
+      where: { kind: 'sub_application', toEmail: a.email },
+    });
+    expect(mail?.data).toMatchObject({ subName: 'Sam Sub' });
+    expect(
+      await prisma.notification.count({ where: { userId: a.user.id, kind: 'sub_application' } }),
+    ).toBeGreaterThan(0);
+
+    const list = await pa.request('/api/affiliate/subs');
+    expect(list.body.canDecide).toBe(true);
+    const row = list.body.pending.find((p: { id: string }) => p.id === sub.id);
+    expect(row).toMatchObject({ name: 'Sam Sub', referralCode: sub.referralCode });
+    // What they need to decide, not the applicant's contact details
+    expect(JSON.stringify(row)).not.toContain(email);
+
+    // Another partner cannot decide on it, nor can the applicant's master decline without a reason
+    expect(
+      (await pb.request(`/api/affiliate/subs/${sub.id}`, { json: { decision: 'APPROVE' } })).status,
+    ).toBe(404);
+    expect(
+      (await pa.request(`/api/affiliate/subs/${sub.id}`, { json: { decision: 'DECLINE' } })).status,
+    ).toBe(400);
+    expect((await pa.request(`/api/affiliate/subs/${sub.id}`, { json: { decision: 'MAYBE' } })).status).toBe(
+      400,
+    );
+
+    const ok = await pa.request(`/api/affiliate/subs/${sub.id}`, { json: { decision: 'APPROVE' } });
+    expect(ok.status).toBe(200);
+    expect(ok.body.status).toBe('ACTIVE');
+    const after = await prisma.affiliate.findUniqueOrThrow({
+      where: { id: sub.id },
+      include: { user: { select: { status: true } }, statusChanges: true },
+    });
+    expect(after.status).toBe('ACTIVE');
+    expect(after.user.status).toBe('ACTIVE');
+    expect(after.approvedAt).not.toBeNull();
+    expect(after.statusChanges.at(-1)).toMatchObject({
+      fromStatus: 'PENDING',
+      toStatus: 'ACTIVE',
+      changedById: a.user.id,
+    });
+    // The applicant gets the welcome email, staff are told, and it is in the audit log
+    expect(await prisma.emailMessage.count({ where: { kind: 'partner_approved', toEmail: email } })).toBe(1);
+    expect(
+      await prisma.notification.count({
+        where: { kind: 'staff.sub_decided', dedupeKey: { startsWith: `sub-decided:${sub.id}` } },
+      }),
+    ).toBeGreaterThan(0);
+    expect(
+      await prisma.auditLog.count({
+        where: { objectId: sub.id, action: 'PARTNER_STATUS_CHANGED', actorId: a.user.id },
+      }),
+    ).toBe(1);
+
+    // Decided once: a second decision is refused, and an active sub is no longer in the list
+    expect(
+      (await pa.request(`/api/affiliate/subs/${sub.id}`, { json: { decision: 'DECLINE', reason: 'x' } }))
+        .status,
+    ).toBe(409);
+    expect(
+      (await pa.request('/api/affiliate/subs')).body.pending.some((p: { id: string }) => p.id === sub.id),
+    ).toBe(false);
+  });
+
+  it('lets the partner decline with a reason, which the applicant is not sent', async () => {
+    const r = await register({ sub: a.affiliate.referralCode });
+    const { sub, email } = made(r);
+    const no = await pa.request(`/api/affiliate/subs/${sub.id}`, {
+      json: { decision: 'DECLINE', reason: 'Not a fit for my team' },
+    });
+    expect(no.status).toBe(200);
+    const after = await prisma.affiliate.findUniqueOrThrow({ where: { id: sub.id } });
+    expect(after).toMatchObject({ status: 'REJECTED', statusReason: 'Not a fit for my team' });
+    const mail = await prisma.emailMessage.findFirstOrThrow({
+      where: { kind: 'partner_rejected', toEmail: email },
+    });
+    expect(JSON.stringify(mail.data)).not.toContain('Not a fit');
+  });
+
+  it('shows flagged applications to the partner with the flag, and they can decide on them', async () => {
+    const r = await register({ sub: a.affiliate.referralCode });
+    const { sub } = made(r);
+    const other = sub.country === 'DE' ? 'FR' : 'DE';
+    await prisma.affiliate.update({ where: { id: sub.id }, data: { signupIpCountry: other } });
+    const row = (await pa.request('/api/affiliate/subs')).body.pending.find(
+      (p: { id: string }) => p.id === sub.id,
+    );
+    expect(row.appliedFromCountry).toBe(other);
+    expect(
+      (await pa.request(`/api/affiliate/subs/${sub.id}`, { json: { decision: 'APPROVE' } })).status,
+    ).toBe(200);
+  });
+
+  it('leaves the decision to staff when the program says so', async () => {
+    await admin.client.request('/api/admin/partner-settings', {
+      method: 'PUT',
+      json: { masterApproves: false },
+    });
+    const r = await register({ sub: a.affiliate.referralCode });
+    const { sub } = made(r);
+    expect(
+      await prisma.emailMessage.count({
+        where: { kind: 'sub_application', toEmail: a.email, createdAt: { gte: sub.createdAt } },
+      }),
+    ).toBe(0);
+    const list = await pa.request('/api/affiliate/subs');
+    expect(list.body.canDecide).toBe(false);
+    expect(list.body.pending.some((p: { id: string }) => p.id === sub.id)).toBe(true);
+    expect(
+      (await pa.request(`/api/affiliate/subs/${sub.id}`, { json: { decision: 'APPROVE' } })).status,
+    ).toBe(403);
+    expect((await prisma.affiliate.findUniqueOrThrow({ where: { id: sub.id } })).status).toBe('PENDING');
+    // Staff still approve as before
+    const staff = await admin.client.request(`/api/admin/affiliates/${sub.id}`, {
+      method: 'PATCH',
+      json: { status: 'ACTIVE' },
+    });
+    expect(staff.status).toBe(200);
+    await admin.client.request('/api/admin/partner-settings', {
+      method: 'PUT',
+      json: { masterApproves: true },
+    });
+  });
+
+  it('does not let a partner act once staff have decided', async () => {
+    const r = await register({ sub: a.affiliate.referralCode });
+    const { sub } = made(r);
+    await admin.client.request(`/api/admin/affiliates/${sub.id}`, {
+      method: 'PATCH',
+      json: { status: 'REJECTED', reason: 'Duplicate account' },
+    });
+    const late = await pa.request(`/api/affiliate/subs/${sub.id}`, { json: { decision: 'APPROVE' } });
+    expect(late.status).toBe(409);
+    expect((await prisma.affiliate.findUniqueOrThrow({ where: { id: sub.id } })).status).toBe('REJECTED');
   });
 });
 

@@ -5,6 +5,25 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-28: Partners approve the sub-affiliates who apply under them
+
+Funded Beyond saw a partner's Sub-affiliates page with someone waiting and asked that the partner can approve them, not only staff. Chosen: **the partner or staff** decide (whoever is first), staff are told when a partner decides, and it is a switch; **flagged applications** (applied from another country than the one given) go to the partner too, with the flag shown.
+
+**Built:**
+
+- A switch on **Partners → Approval queue**, *Partners approve their sub-affiliates* (on by default; `settings.manage`; audited as `PARTNER_SUB_APPROVAL_CHANGED`). Migration `0057_sub_approval_by_master` adds `brands.sub_approval_by_master`.
+- On the partner's **Sub-affiliates** page, a card *Waiting for your decision* lists people who applied through their sub or invite link and are still pending: name, company, individual or company, country, the warning *Applied from …* when the sign-up came from another country, website, traffic sources, the answers to the sign-up questions, and the date. No email, phone, address or tax details. **Approve** activates them at once (the welcome email, the sign-in, the history as with staff). **Decline** asks for a reason (kept for Funded Beyond, not shown to the applicant), then sends the usual not-approved email.
+- With the switch off, the card is *Waiting for approval* without buttons, and the call answers 403.
+- `POST /api/affiliate/subs/{id}`, behind the *Sub-affiliates* permission of the partner portal: only the applicant's own master (others get 404), only while pending (a second decision, or one after staff decided, gets 409: the status is checked under the row lock). In the audit log with `by: master`.
+- The partner is told when someone applies under them: the email *Someone applied to join under you* (`sub_application`, an account email, editable in the email templates) and the bell. Staff with `affiliates.approve` get a notice in *Applications* when a partner decides.
+- Spanish for every new partner text, email and answer.
+
+**Checked:** typecheck (21 of 21), Biome, every unit test (web 951, shared 468, engine 116 and the rest), the API tests (web 612 with 6 new ones for this: approve, decline with a reason, someone else's applicant 404, a second or late decision 409, the switch off 403, the flagged applicant, the emails and notices), and the browser tests (87; a new one approves one applicant and declines another at full width, 800 px and 375 px, then turns the switch off as staff). Two package tests and one browser test failed only while the local worker ran beside them, and passed alone. **Walkthrough** on localhost: a partner with three applicants (one flagged as applying from Nigeria): the card, the warning, Approve at phone width (the applicant became active, the welcome email went, every staff account with approval rights got the notice, one audit row `by: master`), Decline through the dialog (Decline stays off until a reason is typed; the reason is stored, the not-approved email went); the page in Spanish; the staff switch at 1280, 800 and 375 px, no sideways scroll; with it off the partner sees *Pendiente de aprobación* without buttons. **Found and fixed:** with the switch off the warning still said *Check before you approve*; it now stops after the country. The Spanish approval message no longer assumes a gender.
+
+**Still open** (open item 6.61): the release to staging and production; a partner's team member with *Sub-affiliates* access can decide too.
+
+---
+
 ## 2026-12-28: P5 step 5.8, production is up
 
 Funded Beyond said "start production" and chose **open to everyone** (no invite-only sign-up).

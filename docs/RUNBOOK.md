@@ -775,6 +775,12 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
 3. In the production resource set `IMAGE_TAG=<commit>`; Redeploy. `migrate` applies the new
    migrations before the programs start.
 
+**Who approves sub-affiliates:** Partners → Approval queue, *Partners approve their sub-affiliates*.
+On (the default), a partner approves or declines the people who applied through their link, and
+staff are told in *Applications*; staff can still decide first. Off, only staff decide. The first
+release with it adds migration `0057_sub_approval_by_master` (one column with a default), which the
+previous commit also runs with.
+
 **How to undo it**
 
 - **A release:** set `IMAGE_TAG` back to the previous commit and Redeploy. Migrations only go

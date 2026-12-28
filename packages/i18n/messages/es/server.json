@@ -710,5 +710,11 @@
   "No advertiser takes leads from this country": "Ningún anunciante acepta contactos de este país",
   "No advertiser took this lead": "Ningún anunciante aceptó este contacto",
   "No advertiser took it": "Ningún anunciante lo aceptó",
-  "Only the account owner can join a brand": "Solo el titular de la cuenta puede unirse a una marca"
+  "Only the account owner can join a brand": "Solo el titular de la cuenta puede unirse a una marca",
+  "Choose approve or decline": "Elige aprobar o rechazar",
+  "Funded Beyond approves sub-affiliates in this program": "En este programa, Funded Beyond aprueba a los subafiliados",
+  "Sub-affiliate not found": "No se encontró el subafiliado",
+  "This application has already been decided": "Ya se ha tomado una decisión sobre esta solicitud",
+  "Enter a reason": "Indica un motivo",
+  "Could not save the decision": "No se pudo guardar la decisión"
 }

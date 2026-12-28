@@ -56,6 +56,18 @@ describe('system email templates', () => {
     );
   });
 
+  it('tells a partner someone applied under them, with a link to decide', () => {
+    const r = renderTemplate(
+      'sub_application',
+      { name: 'Alex Morgan', subName: 'Sam <b>Rivera</b>', appliedAt: '2026-12-01T09:30:00Z' },
+      { base: BASE },
+    );
+    expect(r.subject).toBe('Someone applied to join under you');
+    expect(r.html).toContain(`${BASE}/affiliate/subs`);
+    expect(r.html).toContain('Sam &lt;b&gt;Rivera&lt;/b&gt;');
+    expect(r.html).not.toContain('Choose which emails');
+  });
+
   it('escapes data and drops non-http links', () => {
     const r = renderEmail({
       subject: 's',

@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 /**
  * The partner's sub-affiliates (MT-1, MT-5, PRT-12, BEY-6): their sub link, the overrides their
  * plan pays, their invite links, and everyone below them at any depth with each one's results
- * and what the partner earned on them.
+ * and what the partner earned on them. Applications under them come first, to approve or decline.
  */
 import { useT } from '@/components/i18n';
 import { money } from '@/components/kpi';
@@ -22,6 +22,7 @@ import {
   type SubRow,
   SubTree,
 } from '@/components/sub-affiliates';
+import { type PendingSub, SubApprovals } from '@/components/sub-approvals';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -33,6 +34,8 @@ interface Data {
   overrides: OverrideRules | null;
   split?: { percent: string } | null;
   splitsFromSubs?: { referralCode: string; percent: string }[];
+  canDecide?: boolean;
+  pending?: PendingSub[];
   subs: SubRow[];
   totals: {
     subs: number;
@@ -89,6 +92,8 @@ export default function SubAffiliatesPage() {
         <Skeleton className="h-40 w-full" />
       ) : (
         <>
+          <SubApprovals pending={data.pending ?? []} canDecide={!!data.canDecide} onChanged={load} />
+
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>

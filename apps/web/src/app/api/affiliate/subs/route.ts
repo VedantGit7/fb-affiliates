@@ -10,6 +10,7 @@ import { appUrl } from '@/lib/brand';
 import { splitsFromSubs } from '@/lib/network';
 import { requireAffiliate } from '@/lib/payments';
 import { prisma } from '@/lib/prisma';
+import { mastersApprove, pendingSubs } from '@/lib/sub-approval';
 import { rangeFrom, subLinkUrl, subTree } from '@/lib/subs';
 
 export async function GET(request: NextRequest) {
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
     }),
     prisma.brand.findUniqueOrThrow({ where: { id: me.affiliate.brandId }, select: { inviteOnly: true } }),
   ]);
-  const [plan, subs, split, fromSubs] = await Promise.all([
+  const [plan, subs, split, fromSubs, canDecide, pending] = await Promise.all([
     resolvePlan(prisma, me.affiliate.brandId, {
       campaignId: null,
       affiliateId: me.affiliate.id,
@@ -41,6 +42,8 @@ export async function GET(request: NextRequest) {
     subTree(me.affiliate.id, range),
     splitAt(prisma, me.affiliate.id, now),
     splitsFromSubs(me.affiliate.id, now),
+    mastersApprove(me.affiliate.brandId),
+    pendingSubs(me.affiliate.id),
   ]);
   const overrides = readOverrides(plan?.plan.overrides);
   return NextResponse.json({
@@ -53,6 +56,9 @@ export async function GET(request: NextRequest) {
     // MT-4: the share of their commission they give their master, and the subs who split with them
     split: split ? { percent: split.percent } : null,
     splitsFromSubs: fromSubs.map((s) => ({ referralCode: s.referralCode, percent: s.percent })),
+    // Applications under the partner; they may approve or decline them when canDecide
+    canDecide,
+    pending,
     subs,
     totals: {
       subs: subs.length,
