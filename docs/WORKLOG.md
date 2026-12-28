@@ -7,7 +7,7 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ## 2026-12-28: Sub approval and partner splits on staging
 
-Funded Beyond said to push. Ten commits pushed to `main` (`c37495e..56e741d`); CI passed (checks, integration, images built, tested and published as `:56e741d` and `:main`). Staging redeployed in Coolify (2 min 14 s, success): `migrate` ran `0057` and `0058` (the web, tracker and API only start once it succeeds), and the three `/health` addresses answer 200. Not checked on staging yet: the new screens as a signed-in staff member and partner (the pane had no staging sign-in). Production still runs `c37495e`.
+Funded Beyond said to push. Ten commits pushed to `main` (`c37495e..56e741d`); CI passed (checks, integration, images built, tested and published as `:56e741d` and `:main`). Staging redeployed in Coolify (2 min 14 s, success): `migrate` ran `0057` and `0058` (the web, tracker and API only start once it succeeds), and the three `/health` addresses answer 200. Then, with Funded Beyond signed in as staff (read only, nothing saved): Partners → Approval queue shows *Partners approve their sub-affiliates* on and *Partners set their subs' split* off (the defaults); a partner's Sub-affiliates tab shows the new card *Splits … sets* beside *Split with master*, also at 375 px with no sideways scroll; the new staff calls answer. Not checked on staging: the partner's side (the pane holds one sign-in per site, and with the switch off the partner's card is hidden). Production still runs `c37495e`.
 
 ---
 
