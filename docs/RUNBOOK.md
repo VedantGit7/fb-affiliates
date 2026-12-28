@@ -781,6 +781,18 @@ staff are told in *Applications*; staff can still decide first. Off, only staff 
 release with it adds migration `0057_sub_approval_by_master` (one column with a default), which the
 previous commit also runs with.
 
+**Who sets the split between a partner and their subs:** Partners → Approval queue, *Partners set
+their subs' split*, with the highest share they may take (20% unless changed). Off (the default),
+only staff set splits, on the sub's Sub-affiliates tab. On, each partner chooses on their
+Sub-affiliates page a share for all their subs, groups with a share each, or a share for one sub;
+the most specific wins and none goes above the highest share. One partner can be given another
+highest share on their own Sub-affiliates tab. A split staff set by hand stays theirs until they
+press *Let the master decide*. Turning the switch off, or lowering a highest share, changes the
+splits at once from now on and emails each sub whose share changed; commissions already made keep
+theirs. The first release with it adds migration `0058_master_splits` (new columns with defaults
+and one table; it marks the subs that already have a split as set by staff), which the previous
+commit also runs with.
+
 **How to undo it**
 
 - **A release:** set `IMAGE_TAG` back to the previous commit and Redeploy. Migrations only go

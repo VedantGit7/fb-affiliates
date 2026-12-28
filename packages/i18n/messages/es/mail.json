@@ -220,5 +220,15 @@
   "{sub} applied to join the partner program through your link. You can approve or decline the application on your Sub-affiliates page.": "{sub} solicitó unirse al programa de socios con tu enlace. Puedes aprobar o rechazar la solicitud en tu página de Subafiliados.",
   "Applied": "Fecha de solicitud",
   "Review the application": "Revisar la solicitud",
-  "{sub} is waiting for your decision.": "{sub} espera tu decisión."
+  "{sub} is waiting for your decision.": "{sub} espera tu decisión.",
+  "Your commission share with {master} changed": "Cambió la parte de tu comisión para {master}",
+  "From now on, {percent}% of every commission you earn goes to {master}, who brought you into the program. You keep the rest, and Funded Beyond pays the same in total.": "Desde ahora, el {percent}% de cada comisión que ganes es para {master}, que te trajo al programa. El resto es para ti, y Funded Beyond paga lo mismo en total.",
+  "From now on, {master} takes no share of your commission: you keep all of it.": "Desde ahora, {master} no recibe parte de tu comisión: toda es para ti.",
+  "Commissions you earned before this change are not affected.": "Las comisiones que ganaste antes de este cambio no se ven afectadas.",
+  "Before": "Antes",
+  "No share": "Sin porcentaje",
+  "Now": "Ahora",
+  "See your sub-affiliate details": "Ver tus datos de subafiliado",
+  "{master} now receives {percent}% of your commission.": "{master} recibe ahora el {percent}% de tu comisión.",
+  "{master} no longer receives a share of your commission.": "{master} ya no recibe parte de tu comisión."
 }

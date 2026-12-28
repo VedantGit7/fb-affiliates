@@ -4,6 +4,7 @@ import { Copy, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { SplitChoicesCard } from '@/components/admin/master-splits';
 import { BinaryCard, SplitCard } from '@/components/admin/network-cards';
 /**
  * The Sub-affiliates tab of a partner's profile (ADM-3, MT-1, MT-5): who their master is and the
@@ -227,6 +228,7 @@ export function SubAffiliatesTab({
         referralCode={referralCode}
         canManage={canManage}
       />
+      <SplitChoicesCard id={id} referralCode={referralCode} canManage={canManage} />
       <BinaryCard id={id} referralCode={referralCode} hasMaster={!!master} canManage={canManage} />
 
       <Card>

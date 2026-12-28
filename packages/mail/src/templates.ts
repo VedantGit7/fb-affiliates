@@ -470,6 +470,43 @@ export const TEMPLATES: readonly TemplateDef[] = [
     }),
   }),
   def({
+    key: 'split_changed',
+    label: 'Share with master changed',
+    description:
+      'Sent to a sub-affiliate when the partner who brought them in changes the share of their commission that goes to that partner.',
+    audience: 'partner',
+    category: 'account',
+    sample: {
+      name: 'Sam Rivera',
+      masterName: 'Alex Morgan',
+      masterCode: 'ALEX-1A2B',
+      before: '5',
+      after: '10',
+      at: '2026-12-01T09:30:00Z',
+    },
+    render: (d, { appUrl, tr }) => ({
+      subject: tr('Your commission share with {master} changed', { master: str(d.masterName) }),
+      heading: tr('Hello {name}', { name: first(d.name, tr) }),
+      paragraphs: [
+        d.after
+          ? tr(
+              'From now on, {percent}% of every commission you earn goes to {master}, who brought you into the program. You keep the rest, and Funded Beyond pays the same in total.',
+              { percent: str(d.after), master: str(d.masterName) },
+            )
+          : tr('From now on, {master} takes no share of your commission: you keep all of it.', {
+              master: str(d.masterName),
+            }),
+        tr('Commissions you earned before this change are not affected.'),
+      ],
+      facts: [
+        [tr('Before'), d.before ? `${str(d.before)}%` : tr('No share')],
+        [tr('Now'), d.after ? `${str(d.after)}%` : tr('No share')],
+        [tr('From'), day(d.at, tr.locale)],
+      ],
+      action: { label: tr('See your sub-affiliate details'), url: `${appUrl}/affiliate/subs` },
+    }),
+  }),
+  def({
     key: 'partner_suspended',
     label: 'Account suspended',
     description: 'Sent when a partner account is suspended.',
@@ -1181,6 +1218,17 @@ export const NOTICES: Record<string, Notice> = {
     category: 'account',
     url: partnerPage('/subs'),
     body: (d, tr) => tr('{sub} is waiting for your decision.', { sub: str(d.subName) }),
+  },
+  split_changed: {
+    category: 'account',
+    url: partnerPage('/subs'),
+    body: (d, tr) =>
+      d.after
+        ? tr('{master} now receives {percent}% of your commission.', {
+            master: str(d.masterName),
+            percent: str(d.after),
+          })
+        : tr('{master} no longer receives a share of your commission.', { master: str(d.masterName) }),
   },
   document_approved: { category: 'account', url: partnerPage('/compliance') },
   document_rejected: {

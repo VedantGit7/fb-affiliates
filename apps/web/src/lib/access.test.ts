@@ -99,6 +99,7 @@ const PROGRAMME_SETTINGS = new Set(
     'email-services/[id]',
     'email-services/[id]/test',
     'email-services/order',
+    'master-splits',
     'partner-groups',
     'partner-settings',
     'payment-settings',

@@ -1,7 +1,8 @@
 /**
  * Split commission for a sub (SPEC MT-4): the share of every commission the partner earns that
  * goes to their master, from a date. GET lists the splits; POST sets one (percent null ends the
- * split from then); DELETE ?splitId= removes one that has not started. Changing them needs
+ * split from then; either way the sub's split is then staff's, not their master's to choose, see
+ * lib/master-splits); DELETE ?splitId= removes one that has not started. Changing them needs
  * affiliates.manage; every change is audited.
  */
 import { SplitError, setSplit } from '@fb/engine';
@@ -54,22 +55,32 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     );
   }
   const now = new Date();
-  const from = splitFrom(parsed.data.from, now);
+  let from = splitFrom(parsed.data.from, now);
   // A split from an earlier day would move commissions already made: from today on only
   if (from.getTime() < new Date(now.toISOString().slice(0, 10)).getTime())
     return NextResponse.json({ error: 'from: today or later' }, { status: 400 });
   if (!(await prisma.affiliate.findUnique({ where: { id }, select: { id: true } })))
     return NextResponse.json({ error: 'Partner not found' }, { status: 404 });
+  // The master changed this sub's split earlier today (their own choices): staff's starts now,
+  // and what was made before keeps the master's share
+  const masterToday = await prisma.affiliateSplit.findFirst({
+    where: { affiliateId: id, source: 'MASTER', effectiveFrom: { gt: from, lte: now } },
+    select: { id: true },
+  });
+  if (masterToday) from = now;
   try {
-    const r = await prisma.$transaction((tx) =>
-      setSplit(tx, {
+    const r = await prisma.$transaction(async (tx) => {
+      const set = await setSplit(tx, {
         affiliateId: id,
         percent: parsed.data.percent,
         from,
         note: parsed.data.note ?? null,
         by: staff?.userId ?? null,
-      }),
-    );
+      });
+      // Set by hand: the master's own choices no longer apply to this sub until staff hand it back
+      await tx.affiliate.update({ where: { id }, data: { splitByStaff: true } });
+      return set;
+    });
     await logAuditAction({
       request,
       action: parsed.data.percent == null ? 'partner.split_ended' : 'partner.split_set',

@@ -10,8 +10,28 @@ import {
   splitShare,
   weekOf,
 } from './network-rules';
+import { cappedShare, chosenShare } from './splits';
 
 const rules = (o: Record<string, unknown> = {}) => binarySchema.parse({ percent: '10', ...o });
+
+describe('the share a master chooses for a sub (MT-4)', () => {
+  it('takes the sub’s own share, else their group’s, else the one for all', () => {
+    expect(chosenShare({ own: '5', group: '15', all: '10' })).toEqual({ percent: '5', from: 'OWN' });
+    expect(chosenShare({ own: '0', group: '15', all: '10' })).toEqual({ percent: '0', from: 'OWN' });
+    expect(chosenShare({ own: null, group: '15', all: '10' })).toEqual({ percent: '15', from: 'GROUP' });
+    expect(chosenShare({ own: null, group: null, all: '10' })).toEqual({ percent: '10', from: 'ALL' });
+    expect(chosenShare({ own: null, group: null, all: null })).toEqual({ percent: null, from: 'NONE' });
+  });
+
+  it('caps it at the highest share; 0 or nothing is no split', () => {
+    expect(cappedShare('25', '20')).toBe('20');
+    expect(cappedShare('12.5', '20')).toBe('12.5');
+    expect(cappedShare('20', '20')).toBe('20');
+    expect(cappedShare('0', '20')).toBeNull();
+    expect(cappedShare(null, '20')).toBeNull();
+    expect(cappedShare('5', '0')).toBeNull();
+  });
+});
 
 describe('split commission (MT-4)', () => {
   it('shares either sign, rounded once', () => {

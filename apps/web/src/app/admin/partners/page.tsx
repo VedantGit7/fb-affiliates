@@ -25,6 +25,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { MasterSplitsRow } from '@/components/admin/master-splits';
 import {
   PartnerStatusBadge,
   StatusChangeDialog,
@@ -652,6 +653,7 @@ function PartnersGrid() {
               onCheckedChange={toggleMasterApproves}
             />
           </CardContent>
+          <MasterSplitsRow canManage={can('settings.manage')} />
           <CardContent className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-sm">
             <div className="min-w-0 flex-[1_1_18rem]">
               <div className="font-medium">Binary tree for new subs</div>

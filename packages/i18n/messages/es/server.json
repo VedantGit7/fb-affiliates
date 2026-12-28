@@ -716,5 +716,15 @@
   "Sub-affiliate not found": "No se encontró el subafiliado",
   "This application has already been decided": "Ya se ha tomado una decisión sobre esta solicitud",
   "Enter a reason": "Indica un motivo",
-  "Could not save the decision": "No se pudo guardar la decisión"
+  "Could not save the decision": "No se pudo guardar la decisión",
+  "Enter a share like 10 or 12.5": "Indica un porcentaje como 10 o 12,5",
+  "At most 100%": "Como máximo 100%",
+  "At most {max}%": "Como máximo {max}%",
+  "Name the group": "Ponle nombre al grupo",
+  "Choose at least one sub": "Elige al menos un subafiliado",
+  "Choose a share or a group": "Elige un porcentaje o un grupo",
+  "Funded Beyond sets the splits of sub-affiliates in this program": "En este programa, Funded Beyond fija el reparto de los subafiliados",
+  "You already have a group with this name": "Ya tienes un grupo con este nombre",
+  "Group not found": "No se encontró el grupo",
+  "At most 50 groups": "Como máximo 50 grupos"
 }

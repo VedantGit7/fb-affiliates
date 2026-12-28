@@ -5,6 +5,26 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-28: Partners set the split with their subs
+
+Funded Beyond asked how a partner shares commission with their subs today (only staff can set a split, per sub, or the plan's overrides pay the master) and chose: **staff set the highest share**, and the partner picks **per sub, for all at once or by group**, with every option easy to use.
+
+**Built:**
+
+- A switch on **Partners → Approval queue**, *Partners set their subs' split*, with the **highest share** (20% unless changed; `settings.manage`; audited as `PARTNER_MASTER_SPLITS_CHANGED`). Off by default. On a master's **Sub-affiliates** tab, the card *Splits … sets* shows what they chose and lets staff give that partner a highest share of their own (`affiliates.manage`, audited).
+- On the partner's **Sub-affiliates** page, the card *Your share of your subs' commission*: a share **for all subs** (new subs included), **groups** with a share each (make, rename, change, remove; at most 50), and **each sub** with a group menu, a share of their own and what applies now and why (*their own share*, *group …*, *your share for all subs*, *set by Funded Beyond*, *capped at …%*). Tick several subs (or *Select all shown*, with a search) to put them in a group, give them a share or clear it at once.
+- The most specific choice wins (own, then group, then all), none goes above the highest share, and 0 means no split. Choices become ordinary splits from the moment they are saved (source *set by the master*), so commissions, refunds and reports work as with any split; what was made before keeps its share. Declined or closed subs get none.
+- A sub whose share changes gets the email *Your commission share with … changed* (`split_changed`, an account email, editable) and a notice; an applicant still waiting is not emailed.
+- A split staff set by hand stays staff's (the partner sees it as *set by Funded Beyond* and cannot change it) until staff press **Let the master decide** on the sub's split card. Turning the switch off ends the partners' splits and keeps their choices for when it is on again; lowering a highest share lowers the splits above it at once. A sub moved to another master loses the old master's choices.
+- `GET/POST /api/affiliate/sub-splits` (the portal's *Sub-affiliates* permission; audited as `partner.sub_splits_changed`), `GET/PUT /api/admin/master-splits`, `GET/PUT /api/admin/affiliates/{id}/split-choices` (highest share, hand back). Migration `0058_master_splits` adds the switch, the highest shares, the partner's choices, the groups table and who set each split; subs who already had a split are marked as set by staff.
+- Spanish for every new partner text, email and answer.
+
+**Checked:** typecheck (21 of 21), Biome, every unit test (web 957, engine 118 with 2 new ones for choosing and capping a share, mail 52, shared 468 and the rest), the API tests (web 623 with 11 new ones: the switch and its permission, the share for all with the email and audit, group over all and own over group, 0 as none, the partner's and the programme's highest share, the staff split that stays until handed back, removing a group, someone else's sub or group 404, switching off and on, declined and waiting subs, moving to another master), and the browser tests (89; a new one turns the switch on as staff, sets a share for all, makes a group, puts two subs in it at once and gives one their own share at 1280, 800 and 375 px, then checks the partner's profile as staff). The two tests that fail beside other runs (a Spanish sign-in limit in the browser, a System health notice) passed alone. **Walkthrough** on localhost as the partner Mara Master (two subs, one waiting for approval, one declined applicant): 8% then 10% for all, a group *Leaders* at 15% with Lucía in it, 25% refused for Marta (*Enter a share from 0 to 20%*), 6% saved as her own share; at 800 and 375 px with no sideways scroll; the whole card in Spanish; as staff the switch at three widths, the partner's choices and the sub's split history (*set by the master*). **Found and fixed:** the first save counted the declined applicant too and emailed him (declined and closed subs now get no split and no email; a waiting applicant gets the split but no email); a staff split *from today* was refused when the partner had changed it earlier that day (it now starts at once); the highest-share field gave an error 500 on a word instead of a number; on a phone the bulk *Put in group* button stuck out of its bar.
+
+**Still open** (open item 6.62): the release; planning a partner's split for a later date; the sub seeing their split history in the portal.
+
+---
+
 ## 2026-12-28: Partners approve the sub-affiliates who apply under them
 
 Funded Beyond saw a partner's Sub-affiliates page with someone waiting and asked that the partner can approve them, not only staff. Chosen: **the partner or staff** decide (whoever is first), staff are told when a partner decides, and it is a switch; **flagged applications** (applied from another country than the one given) go to the partner too, with the flag shown.

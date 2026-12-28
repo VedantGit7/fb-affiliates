@@ -23,6 +23,7 @@ import {
   SubTree,
 } from '@/components/sub-affiliates';
 import { type PendingSub, SubApprovals } from '@/components/sub-approvals';
+import { SubSplits } from '@/components/sub-splits';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -177,6 +178,8 @@ export default function SubAffiliatesPage() {
               </CardContent>
             </Card>
           </div>
+
+          <SubSplits onChanged={load} />
 
           <Card>
             <CardHeader>

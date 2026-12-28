@@ -3,6 +3,9 @@
  *
  *   splitAt / setSplit      the split in force for a sub, and setting one (a new one ends the one
  *                           before; moving the sub to another master ends it, see setMaster)
+ *   applyMasterSplits       the splits a master chose for their subs (one share for all, a group's,
+ *                           a sub's own), capped by the highest share staff allow, made into splits
+ *                           from now; subs whose split staff set by hand are left alone
  *   createSplits            the two rows of every split commission, for new commissions of a sub
  *                           (any kind, any revision). Run by createOverrides, so everything that
  *                           writes commissions makes them. Idempotent
@@ -67,7 +70,15 @@ export class SplitError extends Error {
  */
 export async function setSplit(
   tx: Tx,
-  a: { affiliateId: string; percent: string | null; from: Date; note?: string | null; by?: string | null },
+  a: {
+    affiliateId: string;
+    percent: string | null;
+    from: Date;
+    note?: string | null;
+    by?: string | null;
+    /** STAFF (by hand, the default) or MASTER (from the master's own choices) */
+    source?: 'STAFF' | 'MASTER';
+  },
 ): Promise<{ id: string | null; ended: number }> {
   await tx.$queryRaw`SELECT id FROM affiliates WHERE id = ${a.affiliateId} FOR NO KEY UPDATE`;
   const me = await tx.affiliate.findUniqueOrThrow({
@@ -100,6 +111,7 @@ export async function setSplit(
       percent: a.percent,
       effectiveFrom: a.from,
       note: a.note?.slice(0, 500) ?? null,
+      source: a.source ?? 'STAFF',
       createdById: a.by ?? null,
     },
     select: { id: true },
@@ -114,6 +126,105 @@ export async function endSplits(tx: Tx, affiliateId: string, now: Date): Promise
     where: { affiliateId, OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }] },
     data: { effectiveTo: now },
   });
+}
+
+/** A sub's split share chosen by their master, before the cap: own, else group, else all subs. */
+export function chosenShare(c: { own: string | null; group: string | null; all: string | null }): {
+  percent: string | null;
+  from: 'OWN' | 'GROUP' | 'ALL' | 'NONE';
+} {
+  if (c.own != null) return { percent: c.own, from: 'OWN' };
+  if (c.group != null) return { percent: c.group, from: 'GROUP' };
+  if (c.all != null) return { percent: c.all, from: 'ALL' };
+  return { percent: null, from: 'NONE' };
+}
+
+/** The share that applies: the choice capped at the highest allowed; 0 or nothing is no split. */
+export function cappedShare(choice: string | null, max: string): string | null {
+  if (choice == null) return null;
+  const c = percentUnits(choice);
+  if (c <= 0) return null;
+  const m = percentUnits(max);
+  if (m <= 0) return null;
+  return c > m ? String(max) : String(choice);
+}
+
+export interface MasterSplitChange {
+  affiliateId: string;
+  /** The share before and after (null: none) */
+  before: string | null;
+  after: string | null;
+}
+
+const sameShare = (a: string | null, b: string | null) =>
+  a == null || b == null ? a === b : percentUnits(a) === percentUnits(b);
+
+/**
+ * Makes a master's choices the splits of their direct subs (all, or `subIds`) from `now`: what
+ * the master chose for each sub, capped by the highest share allowed for this master (theirs if
+ * staff set one, else the programme's). With the programme switch off, splits a master set end.
+ * Left alone: subs whose split staff set by hand (splitByStaff) and subs with a split planned for
+ * later; a staff split of a sub handed back gives way to the master's choice. Returns the subs whose share changed.
+ */
+export async function applyMasterSplits(
+  tx: Tx,
+  a: { masterId: string; subIds?: string[]; now: Date; by?: string | null },
+): Promise<MasterSplitChange[]> {
+  const master = await tx.affiliate.findUnique({
+    where: { id: a.masterId },
+    select: {
+      subSplitMax: true,
+      subSplitDefault: true,
+      brand: { select: { masterSplits: true, masterSplitMax: true } },
+    },
+  });
+  if (!master) return [];
+  const on = master.brand.masterSplits;
+  const max = (master.subSplitMax ?? master.brand.masterSplitMax).toString();
+  const all = master.subSplitDefault?.toString() ?? null;
+  const subs = await tx.affiliate.findMany({
+    where: { masterId: a.masterId, ...(a.subIds && { id: { in: a.subIds } }) },
+    select: {
+      id: true,
+      status: true,
+      splitByStaff: true,
+      masterSplitPercent: true,
+      masterGroup: { select: { percent: true, masterId: true } },
+    },
+  });
+  const changes: MasterSplitChange[] = [];
+  for (const s of subs) {
+    if (s.splitByStaff) continue;
+    const rows = await tx.affiliateSplit.findMany({
+      where: { affiliateId: s.id, OR: [{ effectiveTo: null }, { effectiveTo: { gt: a.now } }] },
+      select: { percent: true, effectiveFrom: true, source: true, masterId: true },
+    });
+    if (rows.some((r) => r.effectiveFrom > a.now)) continue;
+    // A split staff set stays until staff hand the sub back (splitByStaff off): then it gives way
+    const current = rows.find((r) => r.effectiveFrom <= a.now) ?? null;
+    const before = current?.percent.toString() ?? null;
+    const group =
+      s.masterGroup && s.masterGroup.masterId === a.masterId ? s.masterGroup.percent.toString() : null;
+    // Declined or closed subs earn nothing: no split for them (one the master set ends)
+    const counts = s.status === 'ACTIVE' || s.status === 'PENDING' || s.status === 'SUSPENDED';
+    const after =
+      on && counts
+        ? cappedShare(chosenShare({ own: s.masterSplitPercent?.toString() ?? null, group, all }).percent, max)
+        : null;
+    const unchanged =
+      sameShare(before, after) &&
+      (!current || (current.source === 'MASTER' && current.masterId === a.masterId));
+    if (unchanged) continue;
+    await setSplit(tx, {
+      affiliateId: s.id,
+      percent: after,
+      from: a.now,
+      by: a.by ?? null,
+      source: 'MASTER',
+    });
+    if (!sameShare(before, after)) changes.push({ affiliateId: s.id, before, after });
+  }
+  return changes;
 }
 
 export interface CreatedSplit {

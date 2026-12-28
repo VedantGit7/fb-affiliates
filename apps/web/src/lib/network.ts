@@ -42,6 +42,8 @@ export interface SplitRow {
   to: string | null;
   note: string | null;
   by: string | null;
+  /** STAFF: set by hand; MASTER: from the master's own choices */
+  source: string;
   state: 'current' | 'upcoming' | 'ended';
 }
 
@@ -64,6 +66,7 @@ export async function splitsOf(affiliateId: string, now = new Date()): Promise<S
     to: r.effectiveTo?.toISOString() ?? null,
     note: r.note,
     by: r.createdBy?.name ?? null,
+    source: r.source,
     state: r.effectiveFrom > now ? 'upcoming' : r.effectiveTo && r.effectiveTo <= now ? 'ended' : 'current',
   }));
 }

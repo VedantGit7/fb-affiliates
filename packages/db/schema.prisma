@@ -313,6 +313,16 @@ model Affiliate {
   // (one row per ancestor and descendant, any depth); history in affiliate_master_changes
   masterId               String?                  @map("master_id")
   masterSince            DateTime?                @map("master_since")
+  // Splits the partner sets for their own subs (MT-4): staff may give this partner a highest share
+  // other than the programme's, and the partner a share for all their subs; on a sub, the share
+  // and group their master chose for them. splitByStaff: staff set this sub's split by hand, so
+  // the master's choices do not apply to them until staff hand it back
+  subSplitMax            Decimal?                 @map("sub_split_max") @db.Decimal(7, 4)
+  subSplitDefault        Decimal?                 @map("sub_split_default") @db.Decimal(7, 4)
+  masterSplitPercent     Decimal?                 @map("master_split_percent") @db.Decimal(7, 4)
+  masterGroupId          String?                  @map("master_group_id")
+  masterGroup            MasterSubGroup?          @relation("GroupMembers", fields: [masterGroupId], references: [id], onDelete: SetNull)
+  splitByStaff           Boolean                  @default(false) @map("split_by_staff")
   // How the partner joined: "SUB_LINK", "INVITE" or null (the public form, or added by staff)
   joinedVia              String?                  @map("joined_via") @db.VarChar(16)
   binaryParentId         String?                  @map("binary_parent_id")
@@ -379,6 +389,7 @@ model Affiliate {
   // Split commission (MT-4): this partner's share given to their master, and what their subs give them
   splits                 AffiliateSplit[]         @relation("SplitSub")
   splitsFromSubs         AffiliateSplit[]         @relation("SplitMaster")
+  subGroups              MasterSubGroup[]         @relation("GroupOwner")
   // Binary tree (BEY-12): the partner placed under binary_parent_id on one side; at most one per side
   binaryParent           Affiliate?               @relation("BinaryParent", fields: [binaryParentId], references: [id], onDelete: Restrict)
   binaryChildren         Affiliate[]              @relation("BinaryParent")
@@ -1151,6 +1162,9 @@ model Brand {
   inviteOnly             Boolean          @default(false) @map("invite_only")
   // The partner a sub-affiliate applied under (their master) may approve or decline them, as staff can
   subApprovalByMaster    Boolean          @default(true) @map("sub_approval_by_master")
+  // Partners choose the split of their own subs' commissions (MT-4), up to this share
+  masterSplits           Boolean          @default(false) @map("master_splits")
+  masterSplitMax         Decimal          @default(20) @map("master_split_max") @db.Decimal(7, 4)
   // Fraud review thresholds, risk bands and extra hold days (FRD-3, FRD-4); see @fb/engine fraud
   fraudSettings          Json             @default("{}") @map("fraud_settings")
   // Applications approved automatically when one of these rules matches (BEY-6), see
@@ -4115,6 +4129,8 @@ model AffiliateSplit {
   effectiveFrom DateTime  @map("effective_from")
   effectiveTo   DateTime? @map("effective_to")
   note          String?
+  // Who set it: STAFF (by hand) or MASTER (from the master's own choices)
+  source        String    @default("STAFF") @db.VarChar(8)
   createdById   String?   @map("created_by_id")
   createdAt     DateTime  @default(now()) @map("created_at")
 
@@ -4126,6 +4142,23 @@ model AffiliateSplit {
   @@index([affiliateId, effectiveFrom])
   @@index([masterId])
   @@map("affiliate_splits")
+}
+
+// A group a master makes of their own subs, with one split share for all of them (MT-4)
+model MasterSubGroup {
+  id        String   @id @default(cuid())
+  brandId   String   @map("brand_id")
+  masterId  String   @map("master_id")
+  name      String   @db.VarChar(60)
+  percent   Decimal  @db.Decimal(7, 4)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  master  Affiliate   @relation("GroupOwner", fields: [masterId], references: [id], onDelete: Cascade)
+  members Affiliate[] @relation("GroupMembers")
+
+  @@unique([masterId, name])
+  @@map("master_sub_groups")
 }
 
 // The binary tree as a closure table: every partner below ancestor_id, and on which of its legs

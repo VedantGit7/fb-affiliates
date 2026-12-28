@@ -8,6 +8,7 @@ import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { HandBack } from '@/components/admin/master-splits';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -46,6 +47,7 @@ interface SplitData {
     to: string | null;
     note: string | null;
     by: string | null;
+    source: string;
     state: 'current' | 'upcoming' | 'ended';
   }[];
 }
@@ -126,6 +128,7 @@ export function SplitCard({
             </span>
           )}
         </div>
+        <HandBack key={data.splits[0]?.id ?? 'none'} id={id} canManage={canManage} onDone={load} />
         {data.splits.length > 0 && (
           <ul className="divide-y rounded-md border" aria-label="Splits">
             {data.splits.map((s) => (
@@ -136,6 +139,7 @@ export function SplitCard({
                   {s.to ? ` to ${day(s.to)}` : ''}
                 </span>
                 <Badge variant={s.state === 'current' ? 'default' : 'outline'}>{s.state}</Badge>
+                {s.source === 'MASTER' && <Badge variant="secondary">set by the master</Badge>}
                 {(s.note || s.by) && (
                   <span className="text-xs text-muted-foreground">
                     {[s.note, s.by && `by ${s.by}`].filter(Boolean).join(' · ')}

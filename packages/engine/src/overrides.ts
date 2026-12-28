@@ -20,7 +20,7 @@
 import type { Prisma, PrismaClient } from '@fb/db';
 import { resolvePlan } from './apply';
 import { carriesSale, overrideLine, readOverrides } from './override-rules';
-import { createSplits, endSplits } from './splits';
+import { applyMasterSplits, createSplits, endSplits } from './splits';
 
 type Tx = Prisma.TransactionClient;
 type Db = PrismaClient | Tx;
@@ -88,10 +88,20 @@ export async function setMaster(tx: Tx, input: SetMasterInput): Promise<boolean>
                    UNION ALL SELECT ${affiliateId}, 0) d`;
   await tx.affiliate.update({
     where: { id: affiliateId },
-    data: { masterId, masterSince: masterId ? now : null, ...(input.via && { joinedVia: input.via }) },
+    data: {
+      masterId,
+      masterSince: masterId ? now : null,
+      ...(input.via && { joinedVia: input.via }),
+      // The old master's choices for this sub, and staff's hand on its split, end with the move
+      masterSplitPercent: null,
+      masterGroupId: null,
+      splitByStaff: false,
+    },
   });
   // A split was agreed with the old master (MT-4)
   await endSplits(tx, affiliateId, now);
+  // The new master's share for all their subs (or none) applies from now
+  if (masterId) await applyMasterSplits(tx, { masterId, subIds: [affiliateId], now, by: input.by ?? null });
   await tx.affiliateMasterChange.create({
     data: {
       affiliateId,
