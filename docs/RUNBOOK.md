@@ -750,6 +750,9 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    container → Shell). Checked: first copy 58 MiB in 12 s; `restic restore latest --target /tmp/rc`
    then `diff -rq /backups /tmp/rc/backups` showed no difference; `restic check`: no errors;
    `sh /scripts/backup.sh now` ended *copied away: true*.
+   **Set up for production (2026-12-28):** bucket `fb-affiliates-production-backups`, same B2 account
+   and endpoint, host name `fb-production`, 30 days kept, every 15 minutes; repository `1f3bcec25e`.
+   Checked the same way: restore identical (33 files), `restic check` clean, *copied away: true*.
 
 **How to check it worked**
 
