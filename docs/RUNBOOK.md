@@ -672,6 +672,15 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    one for the company); add `mail.fundedbeyond.com` to the existing one if its sign-in turns up,
    without touching its keys or the root domain (the LMS uses them), and cap it in Email services
    below its 300 a day so the LMS keeps room. The `mail.` records never touch the root's SPF.
+   **Set up for staging (2026-12-28): Brevo**, in a Brevo account of Funded Beyond's that is not the
+   LMS's (the LMS's account and keys were not touched). Domains → Add a domain → `mail.fundedbeyond.com`,
+   no branded subdomain, *Individual DNS records*, *Manual*; in Cloudflare the `brevo-code` TXT on
+   `mail` and the CNAMEs `brevo1._domainkey.mail` / `brevo2._domainkey.mail` (DNS only); *Verify*, then
+   *Authenticate*. Senders → Add sender `partners@mail.fundedbeyond.com` (verified at once, as the
+   domain is). SMTP & API → SMTP key (made by Funded Beyond, typed into the back office only). In
+   Email services: SMTP server `smtp-relay.brevo.com`, port 587, *TLS from the start* off, User the
+   SMTP login Brevo shows, the key as password, **Send as `partners@mail.fundedbeyond.com`**, 300 a
+   day. A sender Brevo has not verified is refused with *451 Invalid from*.
 8. **The outside watch:** in Better Stack, a monitor for each address, every 3 minutes, expecting
    200: `https://affiliates-staging.fundedbeyond.com/api/health`,
    `https://go-staging.fundedbeyond.com/health`, `https://affiliates-api-staging.fundedbeyond.com/health`;

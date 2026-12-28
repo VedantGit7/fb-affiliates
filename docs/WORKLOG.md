@@ -5,6 +5,20 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-28: P5 step 5.8, Brevo sends email for staging
+
+Funded Beyond signed in to a Brevo account of its own (not the LMS's) and asked for it to be set up.
+
+**Done in Brevo and Cloudflare:** `mail.fundedbeyond.com` added by hand; Funded Beyond added its `brevo-code` TXT and two DKIM CNAMEs (DNS only) in Cloudflare; checked against Cloudflare's own name server; Brevo verified all records and shows the domain *Authenticated*. Sender `partners@mail.fundedbeyond.com` added and verified. Funded Beyond made the SMTP key and added the service on staging. Steps in `RUNBOOK.md` §8 item 7.
+
+**Found and fixed:** the first test emails were refused (*451 Invalid from*). Two causes: the sender was not yet added in Brevo, and our code sent through a service with no From when neither the brand nor the service set one, which was every test email and every email of a brand on the installation's sender. A service now falls back to `EMAIL_FROM`, with a test. Staff saw only "Something went wrong": the route answered 502, which Cloudflare replaces with its own page; the five routes that report an outside service's failure now answer 424 with the reason. Mail package tests: 25 unit and 26 database tests pass; typecheck and Biome pass. Committed here (`7e59d98`), not pushed (6.56); the Brevo service's *Send as* is set meanwhile, so staging sends.
+
+**Checked on staging:** *Send test email* went through and Brevo was switched on. At Funded Beyond's request `EMAIL_ONLY_TO` in Coolify also allows one outside test mailbox (6.55; the address is not written here); staging redeployed, health 200. A test partner applied with that mailbox and was approved in the back office: the email log shows "Application received" and "Welcome to the Funded Beyond partner program" sent through Brevo, plus the "Email: fine again" alert to staff. Waiting alerts from before go out on their next try.
+
+**Still open:** sign in as the test partner and walk the portal (6.53); Mailjet's review (6.49); push `7e59d98` (6.56); take the test mailbox out of `EMAIL_ONLY_TO` afterwards (6.55).
+
+---
+
 ## 2026-12-27: P5 step 5.8, hands-on test as staff and as a partner
 
 Funded Beyond asked for a full test of the system the way people will use it: as an admin, and as a partner, every page and flow. Done on this computer on a new, empty database (`fb_manual`), with the Match-Trader simulator, the PayPal simulator and the local mail catcher, so nothing reached a real service. Signed in in the built-in browser: the owner on `localhost:3100`, partners on a second copy of the web app at `127.0.0.1:3101` (separate cookies). Passwords and the authenticator secret were made inside the page and never shown.
