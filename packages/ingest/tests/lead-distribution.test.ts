@@ -188,7 +188,7 @@ const send = (when = T, offerIds = offers) =>
 const lead = (id: string) =>
   prisma.lead.findUniqueOrThrow({
     where: { id },
-    include: { routings: { orderBy: { createdAt: 'asc' } }, tries: { orderBy: { number: 'asc' } } },
+    include: { routings: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }, tries: { orderBy: { number: 'asc' } } },
   });
 const routeOf = (ids: string[], names: string[]) => (id: string | null | undefined) =>
   id ? names[ids.indexOf(id)] : null;

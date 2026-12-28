@@ -23,7 +23,8 @@ async function load(id: string) {
       affiliate: { select: { referralCode: true } },
       tries: { orderBy: { number: 'asc' } },
       statusChanges: { orderBy: { createdAt: 'asc' } },
-      routings: { orderBy: { createdAt: 'asc' } },
+      // Steps of one send share its time; ids are made in order within the process
+      routings: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
     },
   });
 }
