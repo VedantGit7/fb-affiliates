@@ -31,6 +31,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     { brandId: brandNow() },
   );
   if (!sent.ok)
-    return NextResponse.json({ error: `Not sent: ${sent.error ?? 'no transport'}` }, { status: 502 });
+    return NextResponse.json({ error: `Not sent: ${sent.error ?? 'no transport'}` }, { status: 424 });
   return NextResponse.json({ ok: true, to: me.email, logged: sent.transport === 'log' });
 }

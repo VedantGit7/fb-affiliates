@@ -37,6 +37,6 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     payload: { ok: result.ok },
   });
   if (!result.ok)
-    return NextResponse.json({ error: `Not sent: ${result.error ?? 'no answer'}` }, { status: 502 });
+    return NextResponse.json({ error: `Not sent: ${result.error ?? 'no answer'}` }, { status: 424 });
   return NextResponse.json({ ok: true, to: me.email });
 }

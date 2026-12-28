@@ -44,7 +44,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     });
   } catch (e) {
     if (e instanceof IdentityError)
-      return NextResponse.json({ error: `The provider did not answer: ${e.message}` }, { status: 502 });
+      return NextResponse.json({ error: `The provider did not answer: ${e.message}` }, { status: 424 });
     throw e;
   }
 }

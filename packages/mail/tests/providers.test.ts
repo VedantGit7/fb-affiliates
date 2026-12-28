@@ -96,6 +96,26 @@ describe('email services in order (step 5.8)', () => {
     expect(sent[0]?.service).toBe('alpha');
   });
 
+  it('sends from the installation’s sender when neither the brand nor the service has one', async () => {
+    // Found on staging: Brevo refuses an email without a sender (451 Invalid from); the test email
+    // and every brand on the installation's sender reached the service with none
+    const before = process.env.EMAIL_FROM;
+    process.env.EMAIL_FROM = 'Funded Beyond Partners (staging) <partners@mail.fb.test>';
+    try {
+      await service('Plain', 0);
+      const { from: _none, ...bare } = msg();
+      expect((await sendWithProviders(prisma, bare, opts())).ok).toBe(true);
+      expect(sent[0]?.msg.from).toBe('Funded Beyond Partners (staging) <partners@mail.fb.test>');
+      // A service with its own address keeps the installation's name
+      await service('Own', 1, { fromEmail: 'own@mail.fb.test', position: -1 });
+      expect((await sendWithProviders(prisma, bare, opts())).ok).toBe(true);
+      expect(sent[1]?.msg.from).toBe('"Funded Beyond Partners (staging)" <own@mail.fb.test>');
+    } finally {
+      if (before === undefined) delete process.env.EMAIL_FROM;
+      else process.env.EMAIL_FROM = before;
+    }
+  });
+
   it('never passes the daily limit when many emails are sent at once', async () => {
     const first = await service('alpha', 0, { dailyLimit: 5 });
     await service('beta', 1);

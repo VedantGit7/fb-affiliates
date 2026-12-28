@@ -24,6 +24,7 @@ import { logger } from '@fb/telemetry/log';
 import type { Transporter } from 'nodemailer';
 import {
   activeTransport,
+  defaultFrom,
   htmlToText,
   type MailMessage,
   type MailResult,
@@ -259,7 +260,9 @@ export async function sendWithProviders(
     try {
       const t = opts.connect ? opts.connect(p) : await nodemailerConnect(p);
       const info = await t.sendMail({
-        from: senderFor(p, msg.from),
+        // The installation's sender when neither the brand nor the service has one: a service refuses
+        // an email without a sender (Brevo: 451 Invalid from)
+        from: senderFor(p, msg.from || defaultFrom()),
         to: msg.to,
         subject: msg.subject,
         html: msg.html,

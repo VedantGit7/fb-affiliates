@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
       log.error('start failed', e.message);
       return NextResponse.json(
         { error: 'We could not reach the identity check service. Please try again in a few minutes.' },
-        { status: 502 },
+        { status: 424 },
       );
     }
     throw e;

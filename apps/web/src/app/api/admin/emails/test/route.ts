@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     payload: { ok: result.ok, transport: result.transport, locale },
   });
   if (!result.ok)
-    return NextResponse.json({ error: `Not sent: ${result.error ?? 'no transport'}` }, { status: 502 });
+    return NextResponse.json({ error: `Not sent: ${result.error ?? 'no transport'}` }, { status: 424 });
   return NextResponse.json({
     ok: true,
     to: me.email,
