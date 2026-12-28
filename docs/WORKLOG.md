@@ -5,6 +5,12 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-28: Sub approval and partner splits in production
+
+Funded Beyond said to release. From Coolify's terminal on production's `backup` container: `backup.sh now` (full copy `20261228T181648Z`, readable copy and files, 25.3 MB, copied away to B2, 9 s) and the restore point `before-56e741d`. Then `IMAGE_TAG` set from `c37495e…` to `56e741de2ad46d10bb1a5f259d82509713895586` and Redeploy (about 1.5 min, finished); every container is new, `migrate` exited before the programs started, and `_prisma_migrations` lists `0057_sub_approval_by_master` and `0058_master_splits` as finished. The three `/health` addresses answer 200 (`{"ok":true,"db":"up"}`). Not checked signed in on production (the pane had no production sign-in). Undo: `IMAGE_TAG` back to `c37495e…` and Redeploy (both migrations only add, and the old commit runs with them), or restore to `name:before-56e741d`.
+
+---
+
 ## 2026-12-28: Sub approval and partner splits on staging
 
 Funded Beyond said to push. Ten commits pushed to `main` (`c37495e..56e741d`); CI passed (checks, integration, images built, tested and published as `:56e741d` and `:main`). Staging redeployed in Coolify (2 min 14 s, success): `migrate` ran `0057` and `0058` (the web, tracker and API only start once it succeeds), and the three `/health` addresses answer 200. Then, with Funded Beyond signed in as staff (read only, nothing saved): Partners → Approval queue shows *Partners approve their sub-affiliates* on and *Partners set their subs' split* off (the defaults); a partner's Sub-affiliates tab shows the new card *Splits … sets* beside *Split with master*, also at 375 px with no sideways scroll; the new staff calls answer. Then the partner's side, as Funded Beyond suggested: the switch turned on, staff signed in as the test partner VEDTES-6096 with full access (Partner → Access; audited, one hour), and on Sub-affiliates the card *Your share of your subs' commission* showed their one sub. 10% for all subs showed "10% to you · your share for all subs"; a group *Staging test* at 12% with the sub in it showed "12% to you · group Staging test"; the sub's own 5% showed "5% to you · their own share". At 375 px nothing in the card stuck out. Afterwards the three choices were cleared, the partner session ended and the switch turned off again, so staging is as before (the history keeps the test rows, and the sub may have had the split emails). Production still runs `c37495e`.
