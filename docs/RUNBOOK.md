@@ -721,7 +721,9 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    new account, so test with a temporary monitor on a missing page (`/alert-test-not-a-page` answers
    404): within a minute it is *Down*, its incident log says *Sent an email to*, and the email
    arrives; then remove that monitor (Configure → Remove). Undo: pause or
-   delete the monitors in Better Stack. Production gets the same three, with its own names.
+   delete the monitors in Better Stack.
+   **Set up for production (2026-12-28):** the same three with the same settings, named *Production
+   portal*, *Production tracking links* and *Production Events API*, on the three production addresses.
 9. **Backups away: Backblaze B2** (chosen 2026-12-28, open item 1.50; any S3-compatible storage
    works the same way, Cloudflare R2 included). B2's free plan: 10 GB, no card; when it is full,
    uploads stop (System health then says the copy failed) until a card is added or old copies go.
