@@ -13,7 +13,11 @@ Funded Beyond chose Backblaze B2 for the copies away (free 10 GB, no card, a dif
 
 **Set up on staging:** Funded Beyond made the B2 account, the bucket `fb-affiliates-staging-backups` (EU Central; the server is in Mumbai), its 30-day keeping of prior versions and a key for that bucket only, and typed the key and the restic password into Coolify (only their lengths were checked). The repository address, copy command, 15-minute interval and weekly cleanup were set in Coolify; staging redeployed, health 200. In the backup container: `restic init`, a first copy (58 MiB, 12 s), a restore from B2 into a scratch folder that matched `/backups` file for file, both nightly dumps unpacking, `restic check` with no errors, the scratch folder removed, and a full backup ending *copied away: true*. Steps in `RUNBOOK.md` part 8 item 9.
 
-**Still open:** push `0754596` so the cleanup and the 15-minute interval are active (6.57); production gets its own bucket and key.
+**Published:** with Funded Beyond's yes, pushed up to `86e858b`. CI run 52273528768 failed in the image job on a test that had passed before: a lead's routing steps of one send share one time, so ordering them by time alone could list "A failed" after "on to B". The admin lead page could show them swapped the same way; both now order by time, then id (`bcd31a5`). The next run (52278887434) found two more: Biome wanted that line split, and the public API test's random address once landed on the one the key-guessing test had just blocked for a minute; the guessing test now uses its own range, 203.0.113.x (`c37495e`). Lead distribution passed five runs in a row and the public API test 23 of 23 locally.
+
+CI run 52281151449 then passed (check, integration, images); staging redeployed with `c37495e`, all three addresses answer 200 and noindex is still sent. In the new backup container: 15-minute interval, Sunday cleanup keeping 14 days; `backup.sh prune` against B2 took 5 s and kept all 8 snapshots (6.57 closed).
+
+**Still open:** production gets its own bucket and key.
 
 ---
 
