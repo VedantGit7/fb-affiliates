@@ -285,7 +285,9 @@ describe('refusals', () => {
   });
 
   it('guessing keys from one address', async () => {
-    const ip = testIp();
+    // TEST-NET-3, which testIp() never gives: the address stays blocked for a minute, and a later
+    // call from a random test address must not land on it (CI run 52278887434 did once)
+    const ip = `203.0.113.${1 + Math.floor(Math.random() * 254)}`;
     let status = 0;
     for (let i = 0; i < 65 && status !== 429; i++) status = (await call('/me', 'guess', { ip })).status;
     expect(status).toBe(429);
