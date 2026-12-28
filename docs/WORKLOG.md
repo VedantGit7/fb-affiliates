@@ -5,6 +5,12 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-28: Sub approval and partner splits on staging
+
+Funded Beyond said to push. Ten commits pushed to `main` (`c37495e..56e741d`); CI passed (checks, integration, images built, tested and published as `:56e741d` and `:main`). Staging redeployed in Coolify (2 min 14 s, success): `migrate` ran `0057` and `0058` (the web, tracker and API only start once it succeeds), and the three `/health` addresses answer 200. Not checked on staging yet: the new screens as a signed-in staff member and partner (the pane had no staging sign-in). Production still runs `c37495e`.
+
+---
+
 ## 2026-12-28: Partners set the split with their subs
 
 Funded Beyond asked how a partner shares commission with their subs today (only staff can set a split, per sub, or the plan's overrides pay the master) and chose: **staff set the highest share**, and the partner picks **per sub, for all at once or by group**, with every option easy to use.
