@@ -17,7 +17,9 @@ Funded Beyond said "start production" and chose **open to everyone** (no invite-
 
 **Found:** neither copy sends `Strict-Transport-Security`. The web app adds it only when `APP_URL` starts with `https`, and Next reads `headers()` when the image is built, where CI has no `APP_URL` (open item 6.58). Cloudflare's *Always Use HTTPS* still sends every plain visit to https.
 
-**Still open** (open item 6.59): the first admin (Funded Beyond, in the web container's terminal, so the invitation link stays with them), the brand's Portal and Tracking addresses, the database password and data key into the password manager, email services for production, the B2 bucket for production's copies away, Better Stack monitors, and a walkthrough. Until step 5.5 connects Match-Trader, no sales are counted.
+**Then:** Funded Beyond made the first admin in the web container's terminal (so the invitation link stayed with them; the first try failed only because the `< >` around the example values were typed too, which the shell reads as a file) and signed in with two-step sign-in. In their Chrome, Admin → Brands → Funded Beyond → Edit: Portal address `affiliates.fundedbeyond.com`, Tracking address `go.fundedbeyond.com`, saved; `/robots.txt` now names `https://affiliates.fundedbeyond.com/sitemap.xml`. System health: web, tracker, Events API, worker and database work, every queue is empty, the change log is copied each minute, the nightly money check adds up; the only two gaps are no email service yet and the nightly copy kept only on the server.
+
+**Still open** (open item 6.59): the database password and data key into the password manager, email services for production, the B2 bucket for production's copies away, Better Stack monitors, and a walkthrough. Until step 5.5 connects Match-Trader, no sales are counted.
 
 ---
 
