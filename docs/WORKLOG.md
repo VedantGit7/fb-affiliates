@@ -5,6 +5,22 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-28: P5 step 5.8, production is up
+
+Funded Beyond said "start production" and chose **open to everyone** (no invite-only sign-up).
+
+**Checked first:** the server (from staging's backup container, read only) has 8 cores, 25 GB of 31 GB memory free and 369 GB of 387 GB disk free, load 0.36: room for production's about 12 GB beside staging and the LMS. The image for `c37495e` (the commit staging runs, CI run 52281151449) is published and readable without a sign-in.
+
+**Set up in Coolify** (project *Funded Beyond Affiliates*, environment `production`): resource `fb-affiliates-production` from the public repository, branch `main`, Docker Compose, `/deploy/coolify/docker-compose.yml` (the scan picked the root file again and was changed by hand), the `coolify` network on `hostinger-mumbai-2`. Settings: the lines of `deploy/coolify/production.env` with `IMAGE_TAG` set to the full commit `c37495ee…`, so production changes only on purpose. Coolify's developer view shows the secrets it makes in plain text, and they appeared in a screenshot once; before the first deploy all five (`SERVICE_PASSWORD_64_POSTGRES`, `SERVICE_REALBASE64_32_DATAKEY`, the three `SERVICE_HEX_64_*`) were replaced with new random values of the same form, made in the browser and never shown; a reload checked by fingerprint that Coolify kept the new ones. Domains: `affiliates.` (web, 3000), `go.` (tracker, 3200), `affiliates-api.` (api, 3300); the three `www.` copies Coolify adds were removed with *Also delete the DNS record* unticked (it is ticked by default). The three DNS names already pointed at Cloudflare (proxied); a made-up name does not resolve, so there is no wildcard.
+
+**Deployed** in under a minute: `migrate` ran and stopped, web, tracker, API, worker, backup, ClamAV and the database are running. From outside: the three health addresses answer 200 (`{"ok":true,"db":"up"}` for the portal); `/` sends to `/login`; the security headers are there (CSP with a nonce, `X-Frame-Options: DENY`, nosniff, referrer and permissions policies); **no** `X-Robots-Tag`, so search engines may index production, while staging still sends `noindex, nofollow`; going to the server directly instead of through Cloudflare times out for all three names (the firewall group); staging still answers 200.
+
+**Found:** neither copy sends `Strict-Transport-Security`. The web app adds it only when `APP_URL` starts with `https`, and Next reads `headers()` when the image is built, where CI has no `APP_URL` (open item 6.58). Cloudflare's *Always Use HTTPS* still sends every plain visit to https.
+
+**Still open** (open item 6.59): the first admin (Funded Beyond, in the web container's terminal, so the invitation link stays with them), the brand's Portal and Tracking addresses, the database password and data key into the password manager, email services for production, the B2 bucket for production's copies away, Better Stack monitors, and a walkthrough. Until step 5.5 connects Match-Trader, no sales are counted.
+
+---
+
 ## 2026-12-28: P5 step 5.8, ZeptoMail sends email for staging too
 
 Funded Beyond asked for Zoho as a second email service. Zoho Mail's free plan has no SMTP sending, so this is ZeptoMail, Zoho's transactional service, in the account the LMS already uses (India region, prepaid credits shared with the LMS, auto top-up off). Set up in Chrome: a separate agent `fb-affiliates-staging` with its own SMTP token; the already verified `fundedbeyond.com` linked to it (no new DNS records); the LMS's sender `no-reply@fundedbeyond.com` shared with our agent, as Funded Beyond chose (ZeptoMail lists an address once; the LMS's agent stays on it). Funded Beyond pasted the token into Email services; the service is second after Brevo, sends as `no-reply@fundedbeyond.com`, with no limits (their choice). *Send test email* reached the signed-in admin's mailbox, *Delivered* in the agent's log; then switched on. No code change: the service is added as *Other (SMTP)*. Steps in `RUNBOOK.md` part 8 item 7; open item 6.49.

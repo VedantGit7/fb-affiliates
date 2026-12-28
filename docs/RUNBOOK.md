@@ -623,6 +623,8 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
      anyway*. It then adds a `www.` copy of each name by itself: delete those three (untick *Also
      delete the DNS record*; there is none), since they have no DNS record and Cloudflare's free
      certificate does not cover them.
+     **Seen for production (2026-12-28):** the *Remove domain?* box has *Also delete the DNS record*
+     **ticked** by default: untick it each time. Resource `fb-affiliates-production`.
    - Coolify lists only the settings it finds in the services' `environment`; `IMAGE_PREFIX`,
      `IMAGE_TAG`, `CLAMAV_REPLICAS` and the memory sizes are added as extra lines.
    Then:
@@ -632,7 +634,10 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    - Environment variables (Developer view): the lines of `deploy/coolify/staging.env`. The developer view
      also shows the secrets Coolify made: change only these lines, and do it without reading the rest
      out loud or into a document. Coolify makes `SERVICE_PASSWORD_64_POSTGRES`, `SERVICE_REALBASE64_32_DATAKEY`
-     and the `SERVICE_HEX_64_*` secrets itself, once, and keeps them.
+     and the `SERVICE_HEX_64_*` secrets itself, once, and keeps them. If any of them was seen (on a
+     screen share or a screenshot), replace it before the first deploy with a new random value of the
+     same form (64 letters and digits; 32 random bytes in base64; 64 hex digits). After the first
+     deploy, never change them: the database password and the data key are then in use.
    - **Copy the database password and the data key into the password manager now** (the key is
      `DATA_ENCRYPTION_KEYS`, `k1:` and the data key): without them the backups cannot be read
      (part 4).
