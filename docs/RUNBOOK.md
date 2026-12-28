@@ -699,6 +699,10 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    password its *Password 1* (our agent's own; deleting it leaves the LMS alone). In Email services:
    *Other (SMTP)*, those details, **Send as `no-reply@fundedbeyond.com`**, no limits. Check the
    agent's Logs for *Delivered* after *Send test email*.
+   **Production (2026-12-28): ZeptoMail only**, the same steps with agent `fb-affiliates-production`. In
+   *Add agent*, untick *Apply all sender addresses under the associated domains* (ticked by default):
+   the agent should send only as `no-reply@`, added to that sender beside the others. No Brevo for
+   production for now (one Brevo account would serve both copies, 300 a day in all).
 8. **The outside watch:** in Better Stack, a monitor for each address, every 3 minutes, expecting
    200: `https://affiliates-staging.fundedbeyond.com/api/health`,
    `https://go-staging.fundedbeyond.com/health`, `https://affiliates-api-staging.fundedbeyond.com/health`;
