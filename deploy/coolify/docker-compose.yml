@@ -204,8 +204,11 @@ services:
       BACKUP_TEXT_KEEP_DAYS: ${BACKUP_TEXT_KEEP_DAYS:-30}
       BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-1}
       BACKUP_COPY_COMMAND: ${BACKUP_COPY_COMMAND:-}
+      BACKUP_COPY_MINUTES: ${BACKUP_COPY_MINUTES:-5}
+      BACKUP_PRUNE_COMMAND: ${BACKUP_PRUNE_COMMAND:-}
+      BACKUP_PRUNE_WEEKDAY: ${BACKUP_PRUNE_WEEKDAY:-7}
       DATABASE_BACKUPS: ${DATABASE_BACKUPS:-}
-      # The copy-away tool's own settings (restic to Cloudflare R2, OPEN-ITEMS 1.50)
+      # The copy-away tool's own settings (restic to S3-compatible storage: Backblaze B2 or Cloudflare R2, OPEN-ITEMS 1.50)
       RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
       RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
       AWS_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}

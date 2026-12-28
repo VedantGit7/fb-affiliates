@@ -24,12 +24,17 @@
 #   BACKUP_TEXT_KEEP_DAYS  readable copies kept (default 30); 0 turns them off
 #   BACKUP_COPY_COMMAND    copies BACKUP_DIR away from the server, e.g. an rclone or restic command;
 #                          run after each full copy and every BACKUP_COPY_MINUTES (default 5)
+#   BACKUP_PRUNE_COMMAND   removes old copies away from the server, e.g. restic forget --prune;
+#                          run after the nightly copy has gone away, on BACKUP_PRUNE_WEEKDAY
+#                          (1 Monday … 7 Sunday, default 7; "daily" every night). A failure is
+#                          logged and tried again next time: the backup itself has worked.
 #   DATABASE_BACKUPS       "managed" when the database provider keeps the database's backups:
 #                          then only the files (and the readable copy) are made here
 #
 # Commands:
 #   backup.sh now      one full copy now (database and files), then copy away
 #   backup.sh copy     only copy away
+#   backup.sh prune    only remove old copies away from the server (BACKUP_PRUNE_COMMAND)
 #   backup.sh run      the service: a full copy every night at BACKUP_HOUR_UTC, copy away every few minutes
 #   backup.sh list     what is kept here
 #
@@ -44,6 +49,8 @@ BACKUP_HOUR_UTC=${BACKUP_HOUR_UTC:-1}
 BACKUP_TEXT_KEEP_DAYS=${BACKUP_TEXT_KEEP_DAYS:-30}
 BACKUP_COPY_MINUTES=${BACKUP_COPY_MINUTES:-5}
 BACKUP_COPY_COMMAND=${BACKUP_COPY_COMMAND:-}
+BACKUP_PRUNE_COMMAND=${BACKUP_PRUNE_COMMAND:-}
+BACKUP_PRUNE_WEEKDAY=${BACKUP_PRUNE_WEEKDAY:-7}
 DATABASE_BACKUPS=${DATABASE_BACKUPS:-}
 : "${DATABASE_URL:?set DATABASE_URL}"
 # Prisma's extra options (?schema=…, ?connection_limit=…) are not for psql
@@ -77,6 +84,20 @@ copy_away() {
   [ -n "$BACKUP_COPY_COMMAND" ] || return 1
   # The command is the install's own choice of tool; it may read BACKUP_DIR
   BACKUP_DIR=$BACKUP_DIR sh -c "$BACKUP_COPY_COMMAND"
+}
+
+prune_away() {
+  [ -n "$BACKUP_PRUNE_COMMAND" ] || return 1
+  BACKUP_DIR=$BACKUP_DIR sh -c "$BACKUP_PRUNE_COMMAND"
+}
+
+# After the nightly copy has gone away: on the chosen day, old copies away are removed, so the
+# storage does not grow for ever (its own rules may keep removed ones a while longer)
+prune_away_today() {
+  [ -n "$BACKUP_PRUNE_COMMAND" ] || return 0
+  [ "$BACKUP_PRUNE_WEEKDAY" = daily ] || [ "$(date -u +%u)" = "$BACKUP_PRUNE_WEEKDAY" ] || return 0
+  say "removing old copies away from the server"
+  prune_away || say "removing old copies away failed; tried again next time"
 }
 
 prune() {
@@ -141,6 +162,7 @@ full_copy() {
   prune || return 1
   away=false
   if copy_away; then away=true; else [ -z "$BACKUP_COPY_COMMAND" ] || { say "copying away failed"; return 1; }; fi
+  [ "$away" = false ] || prune_away_today
   size=$(du -sh "$BACKUP_DIR" | cut -f1)
   seconds=$(($(date +%s) - started))
   say "done in ${seconds}s; $size kept here; copied away: $away"
@@ -166,6 +188,7 @@ now_or_fail() {
 case "${1:-run}" in
 now) now_or_fail ;;
 copy) copy_away || { say "BACKUP_COPY_COMMAND is not set"; exit 1; } ;;
+prune) prune_away || { say "BACKUP_PRUNE_COMMAND is not set or failed"; exit 1; } ;;
 list)
   echo "Full copies:"
   ls -1 "$BACKUP_DIR/base" 2>/dev/null | grep -v '\.part$' || true
@@ -196,7 +219,7 @@ run)
   done
   ;;
 *)
-  echo "usage: backup.sh now|copy|run|list" >&2
+  echo "usage: backup.sh now|copy|prune|run|list" >&2
   exit 2
   ;;
 esac

@@ -353,6 +353,10 @@ full size on staging before launch (part 8).
    the server cannot delete the copies already made.
    - Encrypt on the way. The full copy is not encrypted, except for the fields that are always
      encrypted (payout details, documents, connector credentials).
+   - Set `BACKUP_PRUNE_COMMAND` too, or the copies away only grow: it runs after the nightly copy
+     has gone away, once a week (`BACKUP_PRUNE_WEEKDAY`, 1 Monday … 7 Sunday, default 7, or
+     `daily`), e.g. `restic forget --quiet --host <name> --keep-within 30d --prune`. Keep it longer
+     than `BACKUP_KEEP_DAYS`. A failure is logged and tried again; `backup.sh prune` runs it by hand.
    - Set `BACKUP_COPY_COMMAND` to the tool's command, e.g. `restic backup /backups` (restic
      encrypts), or `rclone sync /backups <remote>:` with an encrypting remote.
    - The tool and its own secrets go into the `backup` service: add the tool to an image built on
@@ -700,10 +704,28 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
    404): within a minute it is *Down*, its incident log says *Sent an email to*, and the email
    arrives; then remove that monitor (Configure → Remove). Undo: pause or
    delete the monitors in Better Stack. Production gets the same three, with its own names.
-9. **Backups away** (when the R2 bucket exists, open item 1.50): set `RESTIC_REPOSITORY`,
-   `RESTIC_PASSWORD`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` and
-   `BACKUP_COPY_COMMAND` (in `production.env`); once, from the `backup` container: `restic init`.
-   Then System health's backups card turns green (*and copied away*).
+9. **Backups away: Backblaze B2** (chosen 2026-12-28, open item 1.50; any S3-compatible storage
+   works the same way, Cloudflare R2 included). B2's free plan: 10 GB, no card; when it is full,
+   uploads stop (System health then says the copy failed) until a card is added or old copies go.
+   - **Funded Beyond, in B2:** create the account (pick a region away from the server's; it cannot
+     be changed later). Buckets → *Create a Bucket*: a name such as `fb-affiliates-staging-backups`,
+     **Private**, Object Lock off. Its *Lifecycle Settings*: **keep prior versions for 30 days**, so a
+     copy deleted from the server stays 30 days more and old space is still freed. Application
+     Keys → *Add a New Application Key*: access to **that bucket only**, **Read and Write**. B2 shows
+     the *keyID* and the *applicationKey* once: keep both in the password manager.
+   - **A restic password:** made in the password manager, kept there with the B2 key, for two
+     people. Without it the copies away cannot be read; never in this repository or the bucket.
+   - **In Coolify** (the secrets typed by Funded Beyond): `BACKUP_S3_ACCESS_KEY_ID` = keyID,
+     `BACKUP_S3_SECRET_ACCESS_KEY` = applicationKey, `RESTIC_PASSWORD`. Not secret:
+     `RESTIC_REPOSITORY=s3:https://<the bucket's Endpoint>/<bucket>` (the Endpoint is on the bucket's
+     card, e.g. `s3.eu-central-003.backblazeb2.com`),
+     `BACKUP_COPY_COMMAND=restic backup --quiet --host fb-<staging|production> /backups`,
+     `BACKUP_PRUNE_COMMAND=restic forget --quiet --host fb-<…> --keep-within <days>d --prune`
+     (staging 14, production 30), and on staging `BACKUP_COPY_MINUTES=15` (fewer calls to B2).
+   - Redeploy; once, in the `backup` container's terminal: `restic init`, then
+     `sh /scripts/backup.sh copy` and `restic snapshots`. Then System health's backups card turns
+     green (*and copied away*). Check a restore from B2 as in part 4 (*Restore*), with
+     `restic restore latest --target /restore-check`.
 
 **How to check it worked**
 
