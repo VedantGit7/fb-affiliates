@@ -113,7 +113,10 @@ test('staff create a plan and assign it to an affiliate', async ({ page }) => {
   await rows.getByRole('button', { name: 'End now' }).click();
   await expect(page.getByText('Assignment ended')).toBeVisible();
   expect(
-    (await prisma.planAssignment.findFirstOrThrow({ where: { planId: second.id, affiliateId: affiliate?.id } }))
-      .effectiveTo,
+    (
+      await prisma.planAssignment.findFirstOrThrow({
+        where: { planId: second.id, affiliateId: affiliate?.id },
+      })
+    ).effectiveTo,
   ).not.toBeNull();
 });

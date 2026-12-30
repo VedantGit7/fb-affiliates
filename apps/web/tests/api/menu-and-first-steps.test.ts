@@ -18,6 +18,8 @@ const run = randomBytes(4).toString('hex');
 
 beforeAll(async () => {
   [owner, manager] = await Promise.all([signInStaff('super_admin'), signInStaff('affiliate_manager')]);
+  // A partner of our own, so the "first partner" step has data even in an empty database
+  await createTestUser({ role: 'AFFILIATE', prefix: `fs-p-${run}` });
   before = await prisma.brand.findUniqueOrThrow({
     where: { id: DEFAULT_BRAND_ID },
     select: { hiddenMenuPages: true, setupGuide: true },
