@@ -29,13 +29,13 @@ const emailText = async (id: string) =>
 const settings = (json: Record<string, unknown>) =>
   admin.client.request('/api/admin/partner-settings', { method: 'PUT', json });
 
-let before: { inviteLinkHours: number; defaultPhoneCountry: string };
+let before: { inviteLinkHours: number; inviteReminderHours: number; defaultPhoneCountry: string };
 
 beforeAll(async () => {
   admin = await signInStaff('super_admin');
   before = await prisma.brand.findUniqueOrThrow({
     where: { id: DEFAULT_BRAND_ID },
-    select: { inviteLinkHours: true, defaultPhoneCountry: true },
+    select: { inviteLinkHours: true, inviteReminderHours: true, defaultPhoneCountry: true },
   });
 });
 
@@ -237,6 +237,83 @@ describe('partner invitations', () => {
     const newest = links[links.length - 1];
     expect(newest.id).not.toBe(link.id);
     expect(newest.expiresAt.getTime() - Date.now()).toBeLessThan(HOUR + 60_000);
+  });
+
+  it('gives staff invitations the same hours, and keeps the reminder setting', async () => {
+    expect((await settings({ inviteHours: 48 })).status).toBe(200);
+    const email = uniqueEmail('inv-staff');
+    const since = new Date(Date.now() - 5_000);
+    const res = await admin.client.request('/api/admin/team', {
+      json: { email, name: 'Sam Staff', staffRole: 'analyst' },
+    });
+    expect(res.status).toBe(201);
+    const staff = await prisma.user.findUniqueOrThrow({ where: { email } });
+    trackUser(staff.id);
+    const [link] = await linkOf(staff.id);
+    expect(Math.abs(link.expiresAt.getTime() - (Date.now() + 48 * HOUR))).toBeLessThan(5 * 60_000);
+    expect(await emailText((await waitForEmail(email, since)).ID)).toMatch(/link works for 48 hours/);
+
+    // The reminder: 0 (off) to 168 hours before the link stops working
+    for (const bad of [{ reminderHours: -1 }, { reminderHours: 169 }, { reminderHours: 1.5 }])
+      expect((await settings(bad)).status, JSON.stringify(bad)).toBe(400);
+    expect((await settings({ reminderHours: 0 })).body).toMatchObject({ reminderHours: 0 });
+    expect((await settings({ reminderHours: 12 })).body).toMatchObject({ reminderHours: 12 });
+    expect((await admin.client.request('/api/admin/partner-settings')).body).toMatchObject({
+      reminderHours: 12,
+    });
+  });
+
+  it('sends it again to several partners in one go, saying why some could not get one', async () => {
+    const add = async (name: string) => {
+      const r = await admin.client.request('/api/admin/affiliates', {
+        json: { name, email: uniqueEmail('inv-bulk') },
+      });
+      expect(r.status).toBe(201);
+      trackUser(r.body.affiliate.userId);
+      return r.body.affiliate as { id: string; userId: string };
+    };
+    const [a, b, done] = [await add('Bea Bulk'), await add('Ben Bulk'), await add('Dot Done')];
+    await prisma.account.create({
+      data: {
+        providerId: 'credential',
+        accountId: done.userId,
+        userId: done.userId,
+        password: 'hash-for-test',
+      },
+    });
+    const bulk = (ids: unknown, client = admin.client) =>
+      client.request('/api/admin/affiliates/invitations', { json: { ids } });
+    expect((await bulk([])).status).toBe(400);
+    expect((await bulk(Array.from({ length: 201 }, (_, i) => `x${i}`))).status).toBe(400);
+
+    const firstA = (await linkOf(a.userId))[0];
+    const res = await bulk([a.id, b.id, done.id, 'no-such-partner', a.id]);
+    expect(res.status).toBe(200);
+    expect(res.body.sent).toBe(2);
+    expect(res.body.failed).toEqual(
+      expect.arrayContaining([
+        { id: done.id, sent: false, error: expect.stringMatching(/already chosen a password/) },
+        { id: 'no-such-partner', sent: false, error: 'Partner not found' },
+      ]),
+    );
+    expect(res.body.failed).toHaveLength(2);
+    const nowA = await linkOf(a.userId);
+    expect(nowA).toHaveLength(1);
+    expect(nowA[0].id).not.toBe(firstA.id);
+    expect(
+      await prisma.auditLog.count({
+        where: { action: 'partner.invitation_sent', objectId: { in: [a.id, b.id] } },
+      }),
+    ).toBe(2);
+
+    // Partners out of their scope are not found; a partner cannot call it
+    const manager = await signInStaff('affiliate_manager');
+    await admin.client.request('/api/admin/team', {
+      method: 'PATCH',
+      json: { id: manager.user.id, dataScope: 'ASSIGNED' },
+    });
+    const scoped = await bulk([a.id], manager.client);
+    expect(scoped.body).toMatchObject({ sent: 0, failed: [{ id: a.id, error: 'Partner not found' }] });
   });
 
   it('sends it again (ending the old link), lists them as Invited until they have a password', async () => {

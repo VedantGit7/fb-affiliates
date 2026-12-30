@@ -59,6 +59,7 @@ interface Check {
 interface Data {
   status: 'ok' | 'warn' | 'down';
   at: string;
+  version: string | null;
   items: Item[];
   incidents: {
     id: string;
@@ -306,6 +307,16 @@ export default function SystemHealthPage() {
         <p className="text-sm text-muted-foreground">
           Whether every part does its work. Staff who can see this page are told by email and in the app when
           something stops, and again when it works.
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground" data-testid="app-version">
+          Version{' '}
+          {data.version ? (
+            <code className="font-mono" title={data.version}>
+              {data.version.slice(0, 7)}
+            </code>
+          ) : (
+            'not recorded (a build made outside CI)'
+          )}
         </p>
       </div>
 

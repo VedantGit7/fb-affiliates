@@ -105,6 +105,11 @@ COPY --from=builder --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
 #   docker run --rm -e DATABASE_URL=... -e BETTER_AUTH_SECRET=... -e SMTP_HOST=... <image> #     node apps/web/cli/create-admin.mjs --email admin@example.com --name "Jane Doe"
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/dist-cli ./apps/web/cli
 
+# The commit this image was built from, shown on System health (CI passes it; empty elsewhere).
+# Last, so a new commit does not undo the cached layers above.
+ARG GIT_SHA=
+ENV APP_VERSION=${GIT_SHA}
+
 USER nextjs
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

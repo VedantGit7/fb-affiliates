@@ -1,6 +1,6 @@
 /**
- * How long the link in a partner invitation works (staff added the partner, or sent the
- * invitation again): the brand's `inviteLinkHours`, 1 to 168 hours, set on the Partners page. A
+ * How long the link in an invitation works (staff added the partner or sent it again, or invited a
+ * new staff member): the brand's `inviteLinkHours`, 1 to 168 hours, set on the Partners page. A
  * password-reset link keeps Better Auth's hour. The link is made by Better Auth's password reset;
  * its expiry is moved out right after, before the email goes (lib/auth sendResetPassword).
  */

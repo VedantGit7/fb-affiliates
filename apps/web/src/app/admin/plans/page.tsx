@@ -9,6 +9,7 @@
 import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { PartnerPicker, type PickedPartner } from '@/components/admin/partner-picker';
 import {
   ApprovalSetting,
   CapsFields,
@@ -313,6 +314,8 @@ export default function PlansPage() {
   const canSeeCommissions = user?.permissions?.includes('commissions.view') ?? false;
   const canApprove = user?.permissions?.includes('plans.approve') ?? false;
   const canSettings = user?.permissions?.includes('settings.manage') ?? false;
+  // The partner fields search by name when the staff member may see partners; otherwise a code
+  const canFindPartners = user?.permissions?.includes('affiliates.view') ?? false;
   const [approval, setApproval] = useState(false);
   const [tab, setTab] = useState('plans');
   useEffect(() => {
@@ -450,7 +453,13 @@ export default function PlansPage() {
         </TabsContent>
 
         <TabsContent value="assignments">
-          <Assignments plans={plans} groups={groups} canManage={canManage} onChanged={load} />
+          <Assignments
+            plans={plans}
+            groups={groups}
+            canManage={canManage}
+            canFindPartners={canFindPartners}
+            onChanged={load}
+          />
         </TabsContent>
 
         {canSeeCommissions && (
@@ -460,7 +469,7 @@ export default function PlansPage() {
         )}
 
         <TabsContent value="simulator">
-          <PlanSimulator products={products} currency={currency} />
+          <PlanSimulator products={products} currency={currency} canFindPartners={canFindPartners} />
         </TabsContent>
 
         <TabsContent value="approvals">
@@ -1243,14 +1252,17 @@ function Assignments({
   plans,
   groups,
   canManage,
+  canFindPartners,
   onChanged,
 }: {
   plans: Plan[];
   groups: { id: string; name: string }[];
   canManage: boolean;
+  canFindPartners: boolean;
   onChanged: () => void;
 }) {
   const [rows, setRows] = useState<Assignment[] | null>(null);
+  const [picked, setPicked] = useState<PickedPartner | null>(null);
   const [history, setHistory] = useState(false);
   const [open, setOpen] = useState(false);
   const [planId, setPlanId] = useState('');
@@ -1296,6 +1308,7 @@ function Assignments({
       toast.success('Plan assigned');
       setOpen(false);
       setTargetId('');
+      setPicked(null);
       load();
       onChanged();
     } catch (e) {
@@ -1429,6 +1442,7 @@ function Assignments({
                 onValueChange={(v) => {
                   setTarget(v);
                   setTargetId('');
+                  setPicked(null);
                 }}
               >
                 <SelectTrigger aria-label="Target">
@@ -1486,13 +1500,24 @@ function Assignments({
                       ? 'Country'
                       : target === 'campaign'
                         ? 'Campaign (referral code / campaign key)'
-                        : 'Affiliate (referral code or ID)'}
+                        : canFindPartners
+                          ? 'Partner'
+                          : 'Partner (referral code or ID)'}
                   </Label>
                   {target === 'country' ? (
                     <CountrySelect
                       id="assign-target"
                       value={targetId}
                       onChange={(c) => setTargetId(c ?? '')}
+                    />
+                  ) : target === 'affiliate' && canFindPartners ? (
+                    <PartnerPicker
+                      id="assign-target"
+                      value={picked}
+                      onChange={(p) => {
+                        setPicked(p);
+                        setTargetId(p.id);
+                      }}
                     />
                   ) : (
                     <Input

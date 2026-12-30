@@ -102,6 +102,7 @@ export const JOBS = {
   friend_rewards: 'Refer a friend: rewards due and their codes',
   trades: 'Convert trades waiting for a rate',
   task_reminders: 'Send task reminders',
+  invite_reminders: 'Remind invited partners before their link stops working',
   exchange_rates: 'Fetch exchange rates',
   partner_domains: 'Check partners’ own domains',
   cleanup: 'Delete old counters and logs',

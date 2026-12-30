@@ -40,6 +40,7 @@ export {
   resendEmail,
   type Sender,
   sendEmailNow,
+  sendEmailOnce,
   translateFor,
   UnknownEmailError,
   unsubscribeUrl,

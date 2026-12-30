@@ -230,5 +230,9 @@
   "Now": "Ahora",
   "See your sub-affiliate details": "Ver tus datos de subafiliado",
   "{master} now receives {percent}% of your commission.": "{master} recibe ahora el {percent}% de tu comisión.",
-  "{master} no longer receives a share of your commission.": "{master} ya no recibe parte de tu comisión."
+  "{master} no longer receives a share of your commission.": "{master} ya no recibe parte de tu comisión.",
+  "Reminder: choose your Funded Beyond partner password": "Recordatorio: elige tu contraseña de partner de Funded Beyond",
+  "Your partner account is waiting": "Tu cuenta de partner te espera",
+  "Hi {name},": "Hola, {name}:",
+  "You have not chosen a password for your Funded Beyond partner account yet. The link in your invitation works for about {hours, plural, one {# more hour} other {# more hours}}; use the button below before then.": "Aún no has elegido una contraseña para tu cuenta de partner de Funded Beyond. El enlace de tu invitación funciona durante {hours, plural, one {# hora más} other {# horas más}} aproximadamente; usa el botón de abajo antes de que caduque."
 }

@@ -10,6 +10,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { cleanup, createTestUser, prisma } from '../helpers/db';
 import { BASE_URL, testIp } from '../helpers/env';
 import { secretFromOtpauthUri, totp } from '../helpers/totp';
+import { pickPartner } from '../helpers/ui';
 
 const run = randomBytes(3).toString('hex');
 const source = `e2e3_${run}`;
@@ -154,7 +155,7 @@ test('staff set up tiers, conditions, a boost and a bounty, simulate and recalcu
   // The simulator: a $200 sale now, at the tier reached (2 first purchases this month)
   await page.goto(`${BASE_URL}/admin/plans`);
   await page.getByRole('tab', { name: 'Simulator' }).click();
-  await page.getByLabel('Partner (referral code or ID)').fill(code);
+  await pickPartner(page, 'Partner', code, code);
   await page.getByLabel(/^Net sale/).fill('200');
   await page.getByRole('button', { name: 'Simulate' }).click();
   const level = page.getByTestId('sim-level-0');

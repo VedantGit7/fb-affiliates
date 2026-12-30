@@ -16,6 +16,29 @@ export async function sendPartnerInvitation(user: { id: string; email: string })
   await auth.api.requestPasswordReset({ body: { email: user.email, redirectTo: PARTNER_INVITE_REDIRECT } });
 }
 
+/** Why an invitation cannot go again to this partner, or null when it can */
+export type ResendRefusal = 'not_found' | 'has_password' | 'not_active';
+
+export const RESEND_REFUSAL_TEXT: Record<ResendRefusal, string> = {
+  not_found: 'Partner not found',
+  has_password: 'They have already chosen a password. If they forgot it, they can use “Forgot password”.',
+  not_active: 'Their sign-in is not active, so an invitation would not work',
+};
+
+/** The partner's sign-in, and whether an invitation may go to it again */
+export async function resendCheck(
+  affiliateId: string,
+): Promise<{ user: { id: string; email: string } } | { refused: ResendRefusal }> {
+  const a = await prisma.affiliate.findUnique({
+    where: { id: affiliateId },
+    select: { user: { select: { id: true, email: true, status: true } } },
+  });
+  if (!a) return { refused: 'not_found' };
+  if (await hasPassword(a.user.id)) return { refused: 'has_password' };
+  if (a.user.status !== 'ACTIVE') return { refused: 'not_active' };
+  return { user: { id: a.user.id, email: a.user.email } };
+}
+
 /** Whether a user has chosen a password */
 export async function hasPassword(userId: string): Promise<boolean> {
   return (

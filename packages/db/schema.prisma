@@ -1162,6 +1162,9 @@ model Brand {
   inviteOnly             Boolean          @default(false) @map("invite_only")
   // How long the link in a partner invitation (staff added the partner) works, in hours (1–168)
   inviteLinkHours        Int              @default(72) @map("invite_link_hours")
+  // A reminder to a partner who has not chosen a password, this many hours before the invitation
+  // link stops working (0: no reminder). Short links get it halfway through instead.
+  inviteReminderHours    Int              @default(24) @map("invite_reminder_hours")
   // The country code a phone field starts with (staff can pick another; the company is in Dubai)
   defaultPhoneCountry    String           @default("AE") @map("default_phone_country") @db.Char(2)
   // The partner a sub-affiliate applied under (their master) may approve or decline them, as staff can

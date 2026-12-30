@@ -10,6 +10,7 @@
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { PartnerPicker, type PickedPartner } from '@/components/admin/partner-picker';
 import { CountrySelect } from '@/components/country-select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -67,11 +68,15 @@ interface Level {
 export function PlanSimulator({
   products,
   currency,
+  canFindPartners = false,
 }: {
   products: { id: string; name: string; active: boolean }[];
   currency: string;
+  /** Pick the partner from a searchable list (needs partner view); otherwise type a code */
+  canFindPartners?: boolean;
 }) {
   const [affiliate, setAffiliate] = useState('');
+  const [picked, setPicked] = useState<PickedPartner | null>(null);
   const [type, setType] = useState<(typeof EVENTS)[number]['value']>('PURCHASE');
   const [amount, setAmount] = useState('500');
   const [fee, setFee] = useState('');
@@ -129,8 +134,21 @@ export function PlanSimulator({
       <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="space-y-1">
-            <Label htmlFor="sim-affiliate">Partner (referral code or ID)</Label>
-            <Input id="sim-affiliate" value={affiliate} onChange={(e) => setAffiliate(e.target.value)} />
+            <Label htmlFor="sim-affiliate">
+              {canFindPartners ? 'Partner' : 'Partner (referral code or ID)'}
+            </Label>
+            {canFindPartners ? (
+              <PartnerPicker
+                id="sim-affiliate"
+                value={picked}
+                onChange={(p) => {
+                  setPicked(p);
+                  setAffiliate(p.id);
+                }}
+              />
+            ) : (
+              <Input id="sim-affiliate" value={affiliate} onChange={(e) => setAffiliate(e.target.value)} />
+            )}
           </div>
           <div className="space-y-1">
             <Label>Event</Label>

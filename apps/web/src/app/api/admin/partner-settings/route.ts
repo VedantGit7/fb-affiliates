@@ -3,7 +3,8 @@
  * (SPEC ADM-2), invite-only joining (BEY-6), whether a partner may approve or decline the
  * sub-affiliates who apply under them, and where a partner joining through a sub link goes in
  * the binary tree (BEY-12: OFF, LEFT, RIGHT or WEAKER leg of their master), how long the link in
- * a partner invitation works (1–168 hours) and the country code phone fields start with. Seeing
+ * an invitation works (1–168 hours, partners and staff), how many hours before it stops working
+ * an invited partner gets a reminder (0: none) and the country code phone fields start with. Seeing
  * them needs affiliates.view; changing them, settings.manage.
  */
 
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest) {
       subApprovalByMaster: true,
       binaryPlacement: true,
       inviteLinkHours: true,
+      inviteReminderHours: true,
       defaultPhoneCountry: true,
     },
   });
@@ -42,6 +44,7 @@ const present = (b: {
   subApprovalByMaster: boolean;
   binaryPlacement: string;
   inviteLinkHours: number;
+  inviteReminderHours: number;
   defaultPhoneCountry: string;
 }) => ({
   autoApprove: b.autoApproveAffiliates,
@@ -49,6 +52,7 @@ const present = (b: {
   masterApproves: b.subApprovalByMaster,
   binaryPlacement: b.binaryPlacement,
   inviteHours: b.inviteLinkHours,
+  reminderHours: b.inviteReminderHours,
   phoneCountry: b.defaultPhoneCountry,
 });
 
@@ -62,6 +66,7 @@ export async function PUT(request: NextRequest) {
       masterApproves: z.boolean().optional(),
       binaryPlacement: z.enum(['OFF', 'LEFT', 'RIGHT', 'WEAKER']).optional(),
       inviteHours: z.number().int().min(INVITE_HOURS.min).max(INVITE_HOURS.max).optional(),
+      reminderHours: z.number().int().min(0).max(INVITE_HOURS.max).optional(),
       phoneCountry: z
         .string()
         .transform((c) => c.toUpperCase())
@@ -75,7 +80,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          'Send { autoApprove: true | false }, { inviteOnly: true | false }, { masterApproves: true | false }, { binaryPlacement: OFF | LEFT | RIGHT | WEAKER }, { inviteHours: 1–168 } and/or { phoneCountry: a country code }',
+          'Send { autoApprove: true | false }, { inviteOnly: true | false }, { masterApproves: true | false }, { binaryPlacement: OFF | LEFT | RIGHT | WEAKER }, { inviteHours: 1–168 }, { reminderHours: 0–168 } and/or { phoneCountry: a country code }',
       },
       { status: 400 },
     );
@@ -87,6 +92,7 @@ export async function PUT(request: NextRequest) {
       ...(parsed.data.masterApproves !== undefined && { subApprovalByMaster: parsed.data.masterApproves }),
       ...(parsed.data.binaryPlacement !== undefined && { binaryPlacement: parsed.data.binaryPlacement }),
       ...(parsed.data.inviteHours !== undefined && { inviteLinkHours: parsed.data.inviteHours }),
+      ...(parsed.data.reminderHours !== undefined && { inviteReminderHours: parsed.data.reminderHours }),
       ...(parsed.data.phoneCountry !== undefined && { defaultPhoneCountry: parsed.data.phoneCountry }),
     },
     select: {
@@ -95,6 +101,7 @@ export async function PUT(request: NextRequest) {
       subApprovalByMaster: true,
       binaryPlacement: true,
       inviteLinkHours: true,
+      inviteReminderHours: true,
       defaultPhoneCountry: true,
     },
   });

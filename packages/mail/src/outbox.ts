@@ -244,6 +244,54 @@ export async function sendEmailNow(
   input: Omit<QueueInput, 'dedupeKey'>,
   opts: { send?: Sender } = {},
 ): Promise<MailResult> {
+  return sendAndLog(prisma, input, opts, null);
+}
+
+/**
+ * Like sendEmailNow, but only once per key, even with several workers: the log row is claimed
+ * with the key before the email goes. Null when it was already sent (or tried) with this key.
+ */
+export async function sendEmailOnce(
+  prisma: Db,
+  input: Omit<QueueInput, 'dedupeKey'>,
+  key: string,
+  opts: { send?: Sender } = {},
+): Promise<MailResult | null> {
+  const t = template(input.kind);
+  if (!t) throw new UnknownEmailError(`Unknown email: ${input.kind}`);
+  const made = await prisma.emailMessage.createMany({
+    data: [
+      {
+        brandId: input.brandId ?? workingBrand(),
+        kind: input.kind,
+        locale: 'en',
+        toEmail: input.to,
+        userId: input.userId ?? null,
+        affiliateId: input.affiliateId ?? null,
+        subject: t.label,
+        data: {},
+        // Not QUEUED: the email job must not pick it up; it is sent right here
+        status: 'SKIPPED',
+        error: 'Sending',
+        dedupeKey: key,
+      },
+    ],
+    skipDuplicates: true,
+  });
+  if (!made.count) return null;
+  const row = await prisma.emailMessage.findUniqueOrThrow({
+    where: { dedupeKey: key },
+    select: { id: true },
+  });
+  return sendAndLog(prisma, input, opts, row.id);
+}
+
+async function sendAndLog(
+  prisma: Db,
+  input: Omit<QueueInput, 'dedupeKey'>,
+  opts: { send?: Sender },
+  claimed: string | null,
+): Promise<MailResult> {
   const t = template(input.kind);
   if (!t) throw new UnknownEmailError(`Unknown email: ${input.kind}`);
   const locale = await localeOf(prisma, input).catch(() => 'en');
@@ -259,27 +307,31 @@ export async function sendEmailNow(
     text: r.text,
   });
   const now = new Date();
-  await prisma.emailMessage
-    .create({
-      data: {
-        brandId,
-        kind: input.kind,
-        locale,
-        toEmail: input.to,
-        userId: input.userId ?? null,
-        affiliateId: input.affiliateId ?? null,
-        // Sign-in codes are in the subject; keep the subject without them
-        subject: t.category === 'security' ? t.label : r.subject.slice(0, 300),
-        data: {},
-        status: result.ok ? 'SENT' : 'FAILED',
-        error: result.ok ? null : (result.error ?? 'not sent').slice(0, 500),
-        attempts: 1,
-        sentAt: result.ok ? now : null,
-        transport: result.transport,
-        messageId: result.messageId ?? null,
-      },
-    })
-    .catch((e) => log.error('could not log a security email', e));
+  const logged = {
+    brandId,
+    locale,
+    // Sign-in codes are in the subject; keep the subject without them
+    subject: t.category === 'security' ? t.label : r.subject.slice(0, 300),
+    status: result.ok ? ('SENT' as const) : ('FAILED' as const),
+    error: result.ok ? null : (result.error ?? 'not sent').slice(0, 500),
+    attempts: 1,
+    sentAt: result.ok ? now : null,
+    transport: result.transport,
+    messageId: result.messageId ?? null,
+  };
+  await (claimed
+    ? prisma.emailMessage.update({ where: { id: claimed }, data: logged })
+    : prisma.emailMessage.create({
+        data: {
+          ...logged,
+          kind: input.kind,
+          toEmail: input.to,
+          userId: input.userId ?? null,
+          affiliateId: input.affiliateId ?? null,
+          data: {},
+        },
+      })
+  ).catch((e) => log.error('could not log a security email', e));
   return result;
 }
 

@@ -31,6 +31,7 @@ const config: WorkerConfig = {
   promoPush: env.PROMO_PUSH !== 'off',
   friends: env.FRIEND_REWARDS !== 'off',
   taskReminders: env.TASK_REMINDERS !== 'off',
+  inviteReminders: env.INVITE_REMINDERS !== 'off',
   webhooks: env.WEBHOOKS !== 'off',
   pushes: env.WEB_PUSH !== 'off',
   broadcasts:

@@ -168,7 +168,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       changedBy: c.changedBy?.name ?? null,
     })),
     stats,
-    plan: plan ? { name: plan.plan.name, headline: planHeadline(plan.plan), via: plan.level } : null,
+    plan: plan
+      ? { id: plan.plan.id, name: plan.plan.name, headline: planHeadline(plan.plan), via: plan.level }
+      : null,
     balance,
     payoutAccounts: affiliate.payoutAccounts.map(({ verifiedAt, ...a }) => ({
       ...a,

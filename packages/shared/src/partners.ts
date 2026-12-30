@@ -87,6 +87,9 @@ export function normaliseTag(raw: string): string | null {
   return TAG.test(t) ? t : null;
 }
 
+/** Where a partner added by staff lands to choose their password (Better Auth adds the token) */
+export const PARTNER_INVITE_REDIRECT = '/reset-password?invite=partner';
+
 /** Valid tags, de-duplicated, in the order given; invalid ones are reported. */
 export function normaliseTags(raw: readonly string[]): { tags: string[]; invalid: string[] } {
   const tags: string[] = [];

@@ -216,6 +216,16 @@ test('the Invited tab lists partners without a password, with their link, and se
     }),
   ).toBe(1);
 
+  // The selected rows in one go, and the reminder setting beside the link's hours
+  await expect(page.getByText('Reminder before the link stops working')).toBeVisible();
+  const second = await prisma.verification.findFirstOrThrow({
+    where: { value: userId, identifier: { startsWith: 'reset-password:' } },
+  });
+  await row.getByRole('checkbox', { name: `Select Ivy Invited ${run}` }).check();
+  await page.getByRole('button', { name: 'Send invitations again' }).click();
+  await expect(page.getByText('Invitation sent again').last()).toBeVisible();
+  await expect.poll(() => prisma.verification.count({ where: { id: second.id } })).toBe(0);
+
   // The partner's own page says so too
   await row
     .getByRole('link', { name: `Ivy Invited ${run}` })

@@ -115,6 +115,7 @@ All on/off: refused when not `on`, `off` or empty (a value such as `false` would
 | `PROMO_PUSH` | worker | Sends new and changed promo codes to the trading platform |
 | `FRIEND_REWARDS` | worker | Refer a friend: settles rewards after the waiting time and sends their codes |
 | `TASK_REMINDERS` | worker | Emails partner-task reminders |
+| `INVITE_REMINDERS` | worker | Reminds invited partners before their link stops working (when: Partners → Invited) |
 | `WEBHOOKS` | worker | Sends outgoing webhooks |
 | `WEB_PUSH` | worker | Sends web pushes for new notifications |
 | `BROADCASTS` | worker | Sends partner news |
@@ -199,6 +200,7 @@ check or send anything for real.
 | `OTEL_METRIC_EXPORT_INTERVAL` | web, tracker, api, worker | 60000 | Milliseconds between metric exports | under 1000 |
 | `DEPLOYMENT_ENVIRONMENT` | web, tracker, api, worker | | `production` or `staging`, sent with every trace and metric | |
 | `SERVICE_NAME` | all | set by each program | The program's name in its log lines | |
+| `APP_VERSION` | web | set in the image | The commit the image was built from (CI passes `GIT_SHA`), shown on System health; do not set it by hand | |
 
 ## Backups (RUNBOOK part 4)
 

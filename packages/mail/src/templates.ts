@@ -109,19 +109,23 @@ export const TEMPLATES: readonly TemplateDef[] = [
   def({
     key: 'staff_invite',
     label: 'Staff invitation',
-    description: 'Sent to new staff to choose a password; then they set up two-step sign-in.',
+    description:
+      'Sent to new staff to choose a password; then they set up two-step sign-in. {hours}: how long the link works, the same setting as partner invitations (Partners → Invited).',
     audience: 'staff',
     category: 'security',
-    sample: { url: 'https://partners.example/reset-password?token=sample&invite=1' },
-    render: (d) => ({
-      subject: "You're invited to the Funded Beyond Partners back office",
-      heading: 'Set up your staff account',
-      paragraphs: [
-        'You have been given a staff account for Funded Beyond Partners. Use the button below to choose your password; the link expires in 1 hour (ask for a new invite if it has).',
-        'After signing in you will be asked to turn on two-step sign-in.',
-      ],
-      action: { label: 'Choose a password', url: str(d.url) },
-    }),
+    sample: { url: 'https://partners.example/reset-password?token=sample&invite=1', hours: 72 },
+    render: (d) => {
+      const hours = Math.max(1, Math.trunc(Number(d.hours)) || 1);
+      return {
+        subject: "You're invited to the Funded Beyond Partners back office",
+        heading: 'Set up your staff account',
+        paragraphs: [
+          `You have been given a staff account for Funded Beyond Partners. Use the button below to choose your password; the link works for ${hours} ${hours === 1 ? 'hour' : 'hours'} (ask for a new invite if it has run out).`,
+          'After signing in you will be asked to turn on two-step sign-in.',
+        ],
+        action: { label: 'Choose a password', url: str(d.url) },
+      };
+    },
   }),
   def({
     key: 'advertiser_invite',
@@ -291,6 +295,33 @@ export const TEMPLATES: readonly TemplateDef[] = [
       paragraphs: [
         tr(
           'Our team has opened a partner account for you. Use the button below to choose your password; the link works for {hours, plural, one {# hour} other {# hours}}.',
+          { hours: Math.max(1, Math.trunc(Number(d.hours)) || 1) },
+        ),
+        tr('If it has expired, use “Forgot password” on the sign-in page to get a new one.'),
+      ],
+      action: { label: tr('Choose a password'), url: str(d.url) },
+    }),
+  }),
+  def({
+    key: 'partner_invite_reminder',
+    label: 'Partner invitation reminder',
+    description:
+      'Sent once to a partner who has not chosen a password yet, shortly before the link in their invitation stops working (Partners → Invited sets when, or turns it off). {hours}: about how many hours the link still works. It is the same link as in the invitation.',
+    audience: 'partner',
+    // Carries the password link, so it is sent at once and its link is not stored
+    category: 'security',
+    sample: {
+      name: 'Alex Morgan',
+      url: 'https://partners.example/reset-password?token=sample&invite=partner',
+      hours: 24,
+    },
+    render: (d, { tr }) => ({
+      subject: tr('Reminder: choose your Funded Beyond partner password'),
+      heading: tr('Your partner account is waiting'),
+      paragraphs: [
+        tr('Hi {name},', { name: first(d.name, tr) }),
+        tr(
+          'You have not chosen a password for your Funded Beyond partner account yet. The link in your invitation works for about {hours, plural, one {# more hour} other {# more hours}}; use the button below before then.',
           { hours: Math.max(1, Math.trunc(Number(d.hours)) || 1) },
         ),
         tr('If it has expired, use “Forgot password” on the sign-in page to get a new one.'),

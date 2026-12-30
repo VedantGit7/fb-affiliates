@@ -11,6 +11,7 @@ import { type Browser, expect, type Page, test } from '@playwright/test';
 import { cleanup, createTestUser, prisma } from '../helpers/db';
 import { BASE_URL, testIp } from '../helpers/env';
 import { secretFromOtpauthUri, totp } from '../helpers/totp';
+import { pickPartner } from '../helpers/ui';
 
 const run = randomBytes(3).toString('hex');
 const cpcName = `E2E clicks ${run}`;
@@ -169,7 +170,7 @@ test('a partner sees their CPL plan in words; staff preview a CPC day and simula
   // Staff: the simulator pays a sign-up under the CPL plan
   const staff = await staffPage(browser, 'super_admin');
   await staff.goto(`${BASE_URL}/admin/plans?tab=simulator`);
-  await staff.getByLabel('Partner (referral code or ID)').fill(partner.affiliate.referralCode);
+  await pickPartner(staff, 'Partner', partner.affiliate.referralCode, partner.affiliate.referralCode);
   await staff.getByRole('combobox', { name: 'Simulated event' }).click();
   await staff.getByRole('option', { name: 'A sign-up' }).click();
   await staff.getByRole('button', { name: 'Simulate' }).click();

@@ -65,7 +65,14 @@ export function searchEnginesAllowed(env: Record<string, string | undefined> = p
   return !name || name === 'production';
 }
 
-/** Headers for every response, pages, APIs and files alike. */
+/**
+ * HSTS: browsers keep to HTTPS for two years. Sent by src/proxy.ts when the app's address is HTTPS
+ * as it runs (6.58): next.config's headers are fixed when the image is built, and one image serves
+ * staging and production with the address given only at run time, so it was never sent.
+ */
+export const HSTS = 'max-age=63072000; includeSubDomains';
+
+/** Headers for every response, pages, APIs and files alike (HSTS: see HSTS above). */
 export function staticSecurityHeaders(https: boolean): { key: string; value: string }[] {
   return [
     { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -76,7 +83,7 @@ export function staticSecurityHeaders(https: boolean): { key: string; value: str
       value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
     },
     { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
-    ...(https ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }] : []),
+    ...(https ? [{ key: 'Strict-Transport-Security', value: HSTS }] : []),
   ];
 }
 

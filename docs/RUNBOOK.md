@@ -824,6 +824,19 @@ then import; *Undo* removes them again. The first release with this runs migrati
 `0059_invite_link_hours` (two programme settings with defaults), which the previous commit also
 runs with.
 
+**Quick wins (6.67):** *Assign a plan* (Commission plans → Assignments) and the plan simulator
+find the partner by name, email or code. A partner's *Plans* tab has *Change plan* (a plan of their
+own from now or a later time; the one they had ends then) and *End now* on their own assignments.
+On the *Invited* tab, *Send invitations again* sends to every selected row in one go (up to 200) and
+lists any it could not send to, with the reason. *Reminder before the link stops working* (on by
+default, 24 hours before): the worker emails a partner who has not chosen a password once, with the
+same link; links that already stopped working get none. Turn it off there (or set `INVITE_REMINDERS=off`
+on the worker to stop the job). Staff invitations now last as long as partners' (the same setting).
+System health shows the commit that is running, under its title. The site sends HSTS once its
+address is https; check with `curl -sI https://affiliates.fundedbeyond.com/login` after the release
+(look for `strict-transport-security`). Migration `0060_invite_reminder` adds one programme setting
+with a default, so the previous commit runs with it too.
+
 **How to undo it**
 
 - **A release:** set `IMAGE_TAG` back to the previous commit and Redeploy. Migrations only go

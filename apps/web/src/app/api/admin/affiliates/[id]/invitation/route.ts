@@ -8,7 +8,13 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { denyOutOfScope } from '@/lib/access';
 import { logAuditAction } from '@/lib/audit';
 import { inviteLinkHours } from '@/lib/invite-link';
-import { hasPassword, invitationLinks, sendPartnerInvitation } from '@/lib/partner-invitation';
+import {
+  hasPassword,
+  invitationLinks,
+  RESEND_REFUSAL_TEXT,
+  resendCheck,
+  sendPartnerInvitation,
+} from '@/lib/partner-invitation';
 import { requirePermission, staffContext } from '@/lib/permissions';
 import { prisma } from '@/lib/prisma';
 
@@ -45,20 +51,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   const { id } = await context.params;
   const outside = await denyOutOfScope(request, id);
   if (outside) return outside;
-  const a = await partner(id);
-  if (!a) return NextResponse.json({ error: 'Partner not found' }, { status: 404 });
-  if (await hasPassword(a.user.id))
+  const check = await resendCheck(id);
+  if ('refused' in check)
     return NextResponse.json(
-      { error: 'They have already chosen a password. If they forgot it, they can use “Forgot password”.' },
-      { status: 409 },
+      { error: RESEND_REFUSAL_TEXT[check.refused] },
+      { status: check.refused === 'not_found' ? 404 : 409 },
     );
-  if (a.user.status !== 'ACTIVE')
-    return NextResponse.json(
-      { error: 'Their sign-in is not active, so an invitation would not work' },
-      { status: 409 },
-    );
+  const a = { user: check.user };
   try {
-    await sendPartnerInvitation({ id: a.user.id, email: a.user.email });
+    await sendPartnerInvitation(check.user);
   } catch (e) {
     log.error('Partner invite resend failed', e);
     return NextResponse.json(

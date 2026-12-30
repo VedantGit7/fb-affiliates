@@ -149,7 +149,7 @@ test('a partner invites a sub, staff see and move them, and the simulator shows 
   // The simulator shows the sub's commission and the master's override
   await page.goto(`${BASE_URL}/admin/plans`);
   await page.getByRole('tab', { name: 'Simulator' }).click();
-  await page.getByLabel('Partner (referral code or ID)').fill(sub.referralCode);
+  await pickPartner(page, 'Partner', sub.referralCode, sub.referralCode);
   await page.getByLabel(/^Net sale/).fill('100');
   await page.getByRole('button', { name: 'Simulate' }).click();
   await expect(page.getByTestId('sim-level-0').getByTestId('sim-total')).toHaveText('$20.00');

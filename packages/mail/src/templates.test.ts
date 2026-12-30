@@ -31,6 +31,7 @@ describe('system email templates', () => {
       'password_reset',
       'staff_invite',
       'partner_invite',
+      'partner_invite_reminder',
       'team_invite',
       'task_reminder',
       'application_received',

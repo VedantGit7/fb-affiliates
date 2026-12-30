@@ -57,6 +57,8 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     status: health.status,
     at: health.at,
+    // The commit the running image was built from (CI sets it); null for a local build
+    version: process.env.APP_VERSION || null,
     items: health.items.filter((i) => !i.brandId || i.brandId === brandId),
     incidents: [...open, ...closed].map((i) => ({
       id: i.id,

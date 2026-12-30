@@ -42,8 +42,8 @@ export function cookieSecure(env: NodeJS.ProcessEnv = process.env): boolean {
 
 /** Where a staff invite link lands (Better Auth adds the token). `invite=1` selects the invite email. */
 export const STAFF_INVITE_REDIRECT = '/reset-password?invite=1';
-/** Where a partner added by staff lands to choose their password. */
-export const PARTNER_INVITE_REDIRECT = '/reset-password?invite=partner';
+/** Where a partner added by staff lands to choose their password (also the worker's reminder). */
+export { PARTNER_INVITE_REDIRECT } from '@fb/shared/partners';
 /** Where a partner's team member lands to choose their password (PRT-13). */
 export const TEAM_INVITE_REDIRECT = '/reset-password?invite=team';
 /** Where an advertiser login made by staff lands to choose its password (NET-1). */
@@ -176,17 +176,19 @@ export const auth = betterAuth({
       verify: ({ hash, password }) => verifyPassword(password, hash),
     },
     sendResetPassword: async ({ user, url, token }) => {
+      const kind = passwordEmailKind(url);
+      // A partner or staff invitation works as long as staff chose (lib/invite-link), not a reset
+      // link's hour
+      const stretched = kind === 'partner_invite' || kind === 'staff_invite';
+      const hours = stretched ? await inviteLinkHours() : 1;
+      if (stretched) await stretchInviteLink(token, hours);
       // The first-admin command (scripts/create-admin.ts --print-link) shows the link on the
       // operator's own terminal when no mail server is set up yet. The server never sets this.
       if (process.env.FB_CLI_PRINT_INVITE_LINK === '1')
         console.log(`
-Invitation link (valid 1 hour):
+Invitation link (valid ${hours} ${hours === 1 ? 'hour' : 'hours'}):
 ${url}
 `);
-      const kind = passwordEmailKind(url);
-      // A partner invitation works as long as staff chose (lib/invite-link), not a reset link's hour
-      const hours = kind === 'partner_invite' ? await inviteLinkHours() : 1;
-      if (kind === 'partner_invite') await stretchInviteLink(token, hours);
       await sendEmailNow(prisma, {
         kind,
         to: user.email,
@@ -196,7 +198,7 @@ ${url}
             ? { url, account: await teamAccountName(user.id) }
             : kind === 'advertiser_invite'
               ? { url, advertiser: await advertiserName(user.id) }
-              : kind === 'partner_invite'
+              : stretched
                 ? { url, hours }
                 : { url },
       });

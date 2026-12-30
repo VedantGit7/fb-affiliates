@@ -7,12 +7,13 @@ import { expect, test } from '@playwright/test';
 import { cleanup, createTestUser, prisma } from '../helpers/db';
 import { BASE_URL, testIp } from '../helpers/env';
 import { secretFromOtpauthUri, totp } from '../helpers/totp';
+import { pickPartner } from '../helpers/ui';
 
 const name = `E2E plan ${randomBytes(3).toString('hex')}`;
+const other = `${name} second`;
 
 test.afterAll(async () => {
-  const plan = await prisma.commissionPlan.findFirst({ where: { name } });
-  if (plan) {
+  for (const plan of await prisma.commissionPlan.findMany({ where: { name: { in: [name, other] } } })) {
     await prisma.planAssignment.deleteMany({ where: { planId: plan.id } });
     await prisma.commissionPlan.delete({ where: { id: plan.id } });
   }
@@ -72,13 +73,13 @@ test('staff create a plan and assign it to an affiliate', async ({ page }) => {
     expect.objectContaining({ productType: 'CHALLENGE', accountSize: 100_000, cpaCents: 9_000 }),
   ]);
 
-  // Assign it to the affiliate by referral code
+  // Assign it to the affiliate, found by referral code in the partner search
   await page.getByRole('tab', { name: 'Assignments' }).click();
   await page.getByRole('button', { name: 'Assign plan' }).click();
   const assign = page.getByRole('dialog');
   await assign.getByRole('combobox', { name: 'Plan' }).click();
   await page.getByRole('option', { name }).click();
-  await assign.getByLabel(/Affiliate \(referral code/).fill(affiliate?.referralCode ?? '');
+  await pickPartner(page, 'Partner', affiliate?.referralCode ?? '', affiliate?.referralCode ?? '');
   await assign.getByRole('button', { name: 'Assign' }).click();
   await expect(assign).toBeHidden();
   await expect(page.getByRole('row').filter({ hasText: affiliate?.referralCode ?? '' })).toContainText(name);
@@ -88,4 +89,31 @@ test('staff create a plan and assign it to an affiliate', async ({ page }) => {
 
   await page.getByRole('tab', { name: 'Commissions' }).click();
   await expect(page.getByRole('combobox', { name: 'Status filter' })).toBeVisible();
+
+  // Change it from the partner's own page, then end it there (quick win 2)
+  const second = await prisma.commissionPlan.create({ data: { name: other, type: 'CPA', cpaCents: 1_000 } });
+  await page.goto(`${BASE_URL}/admin/partners/${affiliate?.id}?tab=plans`);
+  await page.getByRole('button', { name: 'Change plan' }).click();
+  const change = page.getByRole('dialog');
+  await change.getByLabel('New plan').click();
+  await page.getByPlaceholder('Search plans').fill('second');
+  await page.getByRole('option', { name: other }).click();
+  await change.getByRole('button', { name: 'Change plan' }).click();
+  await expect(change).toBeHidden();
+  const rows = page.getByRole('row').filter({ hasText: other });
+  await expect(rows).toContainText('ACTIVE', { ignoreCase: true });
+  expect(
+    await prisma.planAssignment.findFirst({ where: { planId: second.id, affiliateId: affiliate?.id } }),
+  ).toMatchObject({ effectiveTo: null });
+  // The first plan's assignment ended when the second began
+  expect(
+    (await prisma.planAssignment.findFirstOrThrow({ where: { planId: plan.id, affiliateId: affiliate?.id } }))
+      .effectiveTo,
+  ).not.toBeNull();
+  await rows.getByRole('button', { name: 'End now' }).click();
+  await expect(page.getByText('Assignment ended')).toBeVisible();
+  expect(
+    (await prisma.planAssignment.findFirstOrThrow({ where: { planId: second.id, affiliateId: affiliate?.id } }))
+      .effectiveTo,
+  ).not.toBeNull();
 });

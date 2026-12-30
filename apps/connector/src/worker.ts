@@ -22,7 +22,8 @@
  *  15. pushes new and changed promo codes to the trading platform (MTR-6);
  *      and, for refer a friend, moves on rewards whose waiting time is over and pushes their codes;
  *  16. converts trades stored before their day's exchange rate was known (MTR-4);
- *  17. emails staff the partner-task reminders that are due, once each (ADM-8);
+ *  17. emails staff the partner-task reminders that are due, once each (ADM-8), and invited
+ *      partners a reminder before their link stops working (6.67);
  *  18. sends the outgoing webhooks and web pushes that are due (API-4, BEY-16);
  *  19. starts the partner news that is due and queues its emails (COMM-2); they go out after the
  *      other emails, at their own pace;
@@ -96,6 +97,7 @@ import { findPlatform } from '@fb/platforms';
 import { ITEM_TYPE_LABEL, type ItemType, TAX_FORM_LABEL, type TaxForm } from '@fb/shared/compliance';
 import { refreshDailyStats, statsFreshness } from '@fb/stats';
 import { logger, measureMs, withSpan } from '@fb/telemetry';
+import { remindInvitedPartners } from './invite-reminders';
 import { executeRun, type SyncOptions } from './sync';
 
 export interface WorkerConfig {
@@ -145,6 +147,8 @@ export interface WorkerConfig {
   friends?: boolean | { memberIds: string[] };
   /** Email partner-task reminders that are due (off when left out: tests share the database) */
   taskReminders?: boolean;
+  /** Remind invited partners before their link stops working (off when left out: tests share the database) */
+  inviteReminders?: boolean;
   /** Send outgoing webhooks: all (true), none (false/left out), or only these endpoints' (tests) */
   webhooks?: boolean | { endpointIds: string[] };
   /** Send web pushes for new notifications (off when left out: tests share the database) */
@@ -588,6 +592,11 @@ export async function tick(prisma: PrismaClient, config: WorkerConfig, opts: Syn
     sendTaskReminders(prisma, now()),
   );
 
+  // 17a. Invited partners whose link stops working soon (step 6.67)
+  const inviteReminders = await job('invite_reminders', config.inviteReminders, 0, () =>
+    remindInvitedPartners(prisma, now()),
+  );
+
   // 18. Outgoing webhooks due (claimed with SKIP LOCKED)
   const webhooks = await job(
     'webhooks',
@@ -663,6 +672,7 @@ export async function tick(prisma: PrismaClient, config: WorkerConfig, opts: Syn
     friends,
     tradesConverted,
     reminders,
+    inviteReminders,
     webhooks,
     pushes,
     news,

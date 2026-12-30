@@ -21,6 +21,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AccessCard } from '@/components/admin/access-card';
 import { ApiTab } from '@/components/admin/api-tab';
+import { ChangePlanDialog } from '@/components/admin/change-plan-dialog';
 import { ComplianceTab } from '@/components/admin/compliance-tab';
 import { InvitationBanner } from '@/components/admin/invitation-banner';
 import { NotesTab } from '@/components/admin/notes-tab';
@@ -103,7 +104,7 @@ interface Detail {
   stats:
     | { clicks: number; leads: number; customers: number; revenueCents: number; earningsCents: number }
     | undefined;
-  plan: { name: string; headline: string; via: string } | null;
+  plan: { id: string; name: string; headline: string; via: string } | null;
   balance: {
     currency: string;
     balanceCents: number;
@@ -481,7 +482,13 @@ function PartnerDetail() {
           <LinksTab id={id} active={tab === 'links'} />
         </TabsContent>
         <TabsContent value="plans">
-          <PlansTab id={id} detail={detail} active={tab === 'plans'} />
+          <PlansTab
+            id={id}
+            detail={detail}
+            active={tab === 'plans'}
+            canManage={can('plans.manage')}
+            onChanged={load}
+          />
         </TabsContent>
         <TabsContent value="payments">
           <PaymentsTab id={id} currency={detail.balance.currency} active={tab === 'payments'} />
@@ -1130,21 +1137,60 @@ function LinksTab({ id, active }: { id: string; active: boolean }) {
 
 // ─── Plans & campaigns ───────────────────────────────────────────────
 
-function PlansTab({ id, detail, active }: { id: string; detail: Detail; active: boolean }) {
-  const { data } = useLazy<{ assignments: Assignment[] }>(
+function PlansTab({
+  id,
+  detail,
+  active,
+  canManage,
+  onChanged,
+}: {
+  id: string;
+  detail: Detail;
+  active: boolean;
+  canManage: boolean;
+  onChanged: () => void;
+}) {
+  const { data, reload } = useLazy<{ assignments: Assignment[] }>(
     `/api/admin/plan-assignments?affiliateId=${id}&state=all`,
     active,
   );
+  const [changing, setChanging] = useState(false);
+  const changed = () => {
+    reload();
+    onChanged();
+  };
+  const end = async (a: Assignment) => {
+    try {
+      const res = await fetch(`/api/admin/plan-assignments/${a.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ effectiveTo: new Date().toISOString() }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`);
+      toast.success('Assignment ended');
+      changed();
+    } catch (e) {
+      toast.error((e as Error).message || 'Could not end the assignment');
+    }
+  };
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Plan in force</CardTitle>
-          <CardDescription>
-            Partner and campaign assignments come first, then the group (
-            {detail.partner.group?.name ?? 'none'}), country ({detail.partner.country ?? 'none'}) and the
-            brand default.
-          </CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
+          <div className="min-w-0 flex-[1_1_16rem] space-y-1.5">
+            <CardTitle className="text-base">Plan in force</CardTitle>
+            <CardDescription>
+              Partner and campaign assignments come first, then the group (
+              {detail.partner.group?.name ?? 'none'}), country ({detail.partner.country ?? 'none'}) and the
+              brand default.
+            </CardDescription>
+          </div>
+          {canManage && (
+            <Button size="sm" onClick={() => setChanging(true)}>
+              Change plan
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="text-sm">
           {detail.plan ? (
@@ -1159,6 +1205,16 @@ function PlansTab({ id, detail, active }: { id: string; detail: Detail; active: 
           )}
         </CardContent>
       </Card>
+      {canManage && (
+        <ChangePlanDialog
+          partnerId={id}
+          partnerName={detail.partner.name}
+          currentPlanId={detail.plan?.via === 'affiliate' ? detail.plan.id : null}
+          open={changing}
+          onOpenChange={setChanging}
+          onDone={changed}
+        />
+      )}
       <PartnerLoyaltyCard id={id} name={detail.partner.name} active={active} />
       <PartnerCompetitionsCard id={id} />
       <Card>
@@ -1187,6 +1243,7 @@ function PlansTab({ id, detail, active }: { id: string; detail: Detail; active: 
                   <TableHead>From</TableHead>
                   <TableHead>To</TableHead>
                   <TableHead>State</TableHead>
+                  {canManage && <TableHead />}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1201,6 +1258,15 @@ function PlansTab({ id, detail, active }: { id: string; detail: Detail; active: 
                     <TableCell>
                       <Badge variant="outline">{label(a.state)}</Badge>
                     </TableCell>
+                    {canManage && (
+                      <TableCell className="text-right">
+                        {a.target.kind === 'affiliate' && a.state !== 'ENDED' && (
+                          <Button variant="ghost" size="sm" onClick={() => end(a)}>
+                            End now
+                          </Button>
+                        )}
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

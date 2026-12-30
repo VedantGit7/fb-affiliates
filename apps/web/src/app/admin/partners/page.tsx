@@ -323,21 +323,30 @@ function PartnersGrid() {
     }
   }
 
-  /** Sends the invitation again to these partners, one after another */
+  /** Sends the invitation again to these partners: one row's button, or the selected rows at once */
   async function resend(ids: string[]) {
     setBusy(true);
     let sent = 0;
-    const failed: string[] = [];
-    for (const id of ids) {
-      const res = await fetch(`/api/admin/affiliates/${encodeURIComponent(id)}/invitation`, {
+    let failed: { id: string; error: string }[] = [];
+    try {
+      const res = await fetch('/api/admin/affiliates/invitations', {
         method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids }),
       });
-      if (res.ok) sent++;
-      else failed.push((await res.json().catch(() => ({}))).error ?? `Failed (${res.status})`);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `Failed (${res.status})`);
+      sent = body.sent ?? 0;
+      failed = body.failed ?? [];
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
     if (sent) toast.success(sent === 1 ? 'Invitation sent again' : `${sent} invitations sent again`);
-    if (failed.length) toast.error(failed[0]);
+    if (failed.length)
+      toast.error(failed.length === 1 ? failed[0].error : `${failed.length} not sent: ${failed[0].error}`);
+    if (sent) setSelected([]);
     await load();
   }
 

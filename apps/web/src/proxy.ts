@@ -24,6 +24,7 @@ import { prisma } from '@/lib/prisma';
 import {
   appOrigin,
   contentSecurityPolicy,
+  HSTS,
   isCrossSiteWrite,
   isHttps,
   searchEnginesAllowed,
@@ -115,6 +116,8 @@ export async function proxy(request: NextRequest) {
   const res = await route(request);
   // Staging is not for search engines: every answer says so, pages, APIs and files alike
   if (!searchEnginesAllowed()) res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  // HTTPS only from now on, decided as the app runs (the build does not know the address)
+  if (isHttps()) res.headers.set('Strict-Transport-Security', HSTS);
   return res;
 }
 

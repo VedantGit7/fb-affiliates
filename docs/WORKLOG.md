@@ -5,6 +5,34 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-30: Quick wins (built locally, not yet released)
+
+Seven small changes to screens staff already use (OPEN-ITEMS 6.67; closes 4.103, 4.104, 5.13 and 6.58).
+
+**Changed**
+
+- *Assign a plan* and the plan simulator pick the partner from the searchable partner list (name, email or code); staff without `affiliates.view` still type a code or ID.
+- A partner's *Plans* tab has *Change plan* (`change-plan-dialog.tsx`, with the plan list moved to `plan-picker.tsx`) and *End now* on their own assignments. A start of "now" is sent as the exact time, so it follows a plan given earlier in the same minute (found by the browser test).
+- *Send invitations again* on the Invited tab is one request, `POST /api/admin/affiliates/invitations` (up to 200, four at a time; per-partner reasons; each audited). The single and bulk routes share `resendCheck`.
+- Reminder before an invitation link ends: worker job `invite_reminders` (`INVITE_REMINDERS`), brand setting `invite_reminder_hours` (default 24, 0 = off; migration `0060_invite_reminder`), email `partner_invite_reminder` (Spanish added), sent with the new `sendEmailOnce`.
+- Staff invitation links last `invite_link_hours` too; the staff email and `create-admin --print-link` say how long.
+- System health shows the commit (`APP_VERSION`, from `GIT_SHA` in CI's web image build).
+- HSTS is set in `src/proxy.ts` at run time when the address is https.
+
+**Checked**
+
+- Typecheck, Biome and i18n (es: 2684 translated, 0 missing); `next build`.
+- Unit tests: shared 473, mail 26, connector 19, web 969. Connector database test for the reminders (due, not yet, gone, reset link, has a password, off).
+- Web API suite: 637 passed, 6 skipped, including new cases for staff link hours, the reminder setting and the bulk send (scope, password, unknown IDs, limits).
+- Browser tests: plans (with Change plan and End now), plan types, plans v3, subs, add-sub (with the bulk send) and back office: 11 passed.
+- HSTS: a second local instance with an https address sent `strict-transport-security: max-age=63072000; includeSubDomains` on `/login` and `/api/health`; the plain-http one sends none.
+- Walkthrough as staff at 800 px and phone width: the Invited tab's reminder row (off and on again), *Change plan* with its plan search (cancelled), System health's version line, and *Assign a plan* finding a partner by name (closed without assigning).
+
+**Open**
+
+- Team and advertiser invitations still last an hour. Only the web image carries its commit.
+- Not pushed: staging and production get it after Funded Beyond's yes; then check HSTS with `curl -sI`.
+
 ## 2026-12-30: Dubai first and the Invited tab on staging
 
 Pushed `268e0ec..e08ffa0` (6.64, 6.65, 6.66 and the docs). The first CI run (`9e872f7`) failed in `back-office.spec.ts`: Partners opened on *Invited* without a tab in the address; fixed in `e08ffa0` (see below), and its CI run passed (check, integration, images; in the image job one sign-in limit test had flaked once and passed on retry). Staging redeployed by hand in Coolify at `e08ffa0`; migration 0059 applied (the partner settings answer with 72 hours and AE).
