@@ -1,56 +1,11 @@
 'use client';
 
-import {
-  Activity,
-  BarChart3,
-  BellRing,
-  Blocks,
-  Building2,
-  Cable,
-  CandlestickChart,
-  ChevronsUpDown,
-  DatabaseZap,
-  Earth,
-  FileCheck,
-  FileText,
-  Gauge,
-  Globe,
-  HandHeart,
-  Images,
-  KeyRound,
-  LayoutDashboard,
-  LineChart,
-  ListTodo,
-  LogOut,
-  Mail,
-  MailCheck,
-  Medal,
-  Network,
-  Newspaper,
-  Percent,
-  RefreshCcw,
-  Rocket,
-  ScrollText,
-  Send,
-  Settings,
-  ShieldAlert,
-  ShieldCheck,
-  Sliders,
-  Sparkles,
-  Store,
-  Ticket,
-  Trophy,
-  UserCheck,
-  Users,
-  UsersRound,
-  Wallet,
-  WandSparkles,
-  Webhook,
-} from 'lucide-react';
+import { BellRing, ChevronsUpDown, Eye, EyeOff, LogOut, Settings, ShieldCheck } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import type React from 'react';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { CommandMenu } from '@/components/admin/command-menu';
 import { AppsProvider, HelpButton } from '@/components/apps/portal-apps';
 import { AdminBrandSwitch } from '@/components/brand/brand-switch';
 import { BrandMark } from '@/components/brand/logo';
@@ -83,78 +38,46 @@ import {
 } from '@/components/ui/sidebar';
 import { useAuth } from '@/hooks/useAuth';
 import { adminPagePermission } from '@/lib/admin-access';
+import { NAV_GROUPS, STAFF_MENU_EVENT } from '@/lib/admin-nav';
 
-type NavItem = { title: string; url: string; icon: typeof LayoutDashboard; badge?: string };
+/** The pages the owner hid from the menu (6.68) */
+function useHiddenPages() {
+  const [hidden, setHidden] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    fetch('/api/admin/menu', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { hidden: [] }))
+      .then((b) => live && setHidden(b.hidden ?? []))
+      .catch(() => undefined);
+    const onChange = (e: Event) => setHidden((e as CustomEvent<string[]>).detail ?? []);
+    window.addEventListener(STAFF_MENU_EVENT, onChange);
+    return () => {
+      live = false;
+      window.removeEventListener(STAFF_MENU_EVENT, onChange);
+    };
+  }, []);
+  return hidden;
+}
 
-const navGroups: { label: string; items: NavItem[] }[] = [
-  {
-    label: 'Main Menu',
-    items: [
-      { title: 'Dashboard', url: '/admin', icon: LayoutDashboard },
-      { title: 'Partners', url: '/admin/partners', icon: Users },
-      { title: 'Tasks', url: '/admin/tasks', icon: ListTodo },
-      { title: 'Traders', url: '/admin/traders', icon: UserCheck },
-      { title: 'Sale review', url: '/admin/fraud', icon: ShieldAlert },
-      { title: 'Compliance', url: '/admin/compliance', icon: FileCheck },
-      { title: 'Payouts', url: '/admin/payouts', icon: Wallet },
-      { title: 'Invoices', url: '/admin/invoices', icon: FileText },
-      { title: 'Emails', url: '/admin/emails', icon: Mail },
-      { title: 'Partner news', url: '/admin/broadcasts', icon: Newspaper },
-    ],
-  },
-  {
-    label: 'Marketing',
-    items: [
-      { title: 'Coupons', url: '/admin/coupons', icon: Ticket },
-      { title: 'Creatives', url: '/admin/creatives', icon: Images },
-      { title: 'Content kit', url: '/admin/content-kit', icon: WandSparkles },
-      { title: 'Links & domains', url: '/admin/links', icon: Globe },
-      { title: 'Commission plans', url: '/admin/plans', icon: Percent },
-      { title: 'IB plans', url: '/admin/ib-plans', icon: CandlestickChart },
-      { title: 'KPI dictionary', url: '/admin/kpis', icon: Gauge },
-      { title: 'Boosts & bounties', url: '/admin/promotions', icon: Rocket },
-      { title: 'Loyalty', url: '/admin/loyalty', icon: Medal },
-      { title: 'Competitions', url: '/admin/competitions', icon: Trophy },
-      { title: 'Refer a friend', url: '/admin/friends', icon: HandHeart },
-      { title: 'Recalculation', url: '/admin/recalculations', icon: RefreshCcw },
-      { title: 'Network', url: '/admin/network', icon: Network },
-      { title: 'Marketplace', url: '/admin/marketplace', icon: Store },
-    ],
-  },
-  {
-    label: 'Configure',
-    items: [
-      { title: 'Program Settings', url: '/admin/program-settings', icon: Sliders },
-      { title: 'Staff & roles', url: '/admin/team', icon: UsersRound },
-      { title: 'Audit log', url: '/admin/audit', icon: ScrollText },
-      { title: 'System health', url: '/admin/system', icon: Activity },
-      { title: 'Settings', url: '/admin/settings', icon: Settings },
-      { title: 'Email services', url: '/admin/email-services', icon: MailCheck },
-      { title: 'Countries', url: '/admin/countries', icon: Earth },
-      { title: 'Brands', url: '/admin/brands', icon: Building2 },
-      { title: 'Reports', url: '/admin/reports', icon: BarChart3 },
-      { title: 'AI reports', url: '/admin/ai', icon: Sparkles },
-      { title: 'Trading report', url: '/admin/trading', icon: LineChart },
-      { title: 'Integrations', url: '/admin/integrations', icon: Cable },
-      { title: 'Apps', url: '/admin/apps', icon: Blocks },
-      { title: 'Data operations', url: '/admin/data', icon: DatabaseZap },
-      { title: 'Postbacks', url: '/admin/postbacks', icon: Send },
-      { title: 'Webhooks', url: '/admin/webhooks', icon: Webhook },
-      { title: 'API', url: '/admin/api-keys', icon: KeyRound },
-    ],
-  },
-];
+function useCanOpen() {
+  const { user } = useAuth();
+  const list = user?.permissions;
+  return useCallback(
+    (url: string) => {
+      const needed = adminPagePermission(url);
+      return !needed || !!list?.includes(needed);
+    },
+    [list],
+  );
+}
 
-function AdminSidebar() {
+function AdminSidebar({ hidden }: { hidden: readonly string[] }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
-
-  const permissions = new Set(user?.permissions ?? []);
-  const canOpen = (url: string) => {
-    const needed = adminPagePermission(url);
-    return !needed || permissions.has(needed);
-  };
+  const canOpen = useCanOpen();
+  const [showHidden, setShowHidden] = useState(false);
+  const hiddenHere = hidden.filter((u) => canOpen(u));
 
   const isActive = (url: string) => {
     if (url === '/admin') return pathname === '/admin';
@@ -178,8 +101,11 @@ function AdminSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {navGroups.map((group) => {
-          const items = group.items.filter((item) => canOpen(item.url));
+        {NAV_GROUPS.map((group) => {
+          // A hidden page still shows while it is the one open
+          const items = group.items.filter(
+            (item) => canOpen(item.url) && (showHidden || !hidden.includes(item.url) || isActive(item.url)),
+          );
           if (items.length === 0) return null;
           return (
             <SidebarGroup key={group.label}>
@@ -196,11 +122,6 @@ function AdminSidebar() {
                       >
                         <item.icon className="h-4 w-4" />
                         <span>{item.title}</span>
-                        {item.badge && (
-                          <span className="ml-auto rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                            {item.badge}
-                          </span>
-                        )}
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
@@ -209,6 +130,28 @@ function AdminSidebar() {
             </SidebarGroup>
           );
         })}
+        {hiddenHere.length > 0 && (
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    onClick={() => setShowHidden((s) => !s)}
+                    className="text-muted-foreground"
+                    tooltip={showHidden ? 'Hide them again' : 'Show hidden pages'}
+                  >
+                    {showHidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    <span>
+                      {showHidden
+                        ? 'Hide them again'
+                        : `Show ${hiddenHere.length} hidden page${hiddenHere.length === 1 ? '' : 's'}`}
+                    </span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       <SidebarFooter>
@@ -281,6 +224,8 @@ function useDeniedNotice() {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   useDeniedNotice();
+  const hidden = useHiddenPages();
+  const canOpen = useCanOpen();
 
   if (loading) {
     return (
@@ -316,7 +261,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <AppsProvider base="/api/admin/apps/me">
       <SidebarProvider>
-        <AdminSidebar />
+        <AdminSidebar hidden={hidden} />
         <SidebarInset>
           <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
             <SidebarTrigger className="-ml-1" />
@@ -334,6 +279,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </p>
               </div>
               <div className="flex items-center gap-2">
+                <CommandMenu
+                  canOpen={canOpen}
+                  hidden={hidden}
+                  canFindPartners={!!user.permissions?.includes('affiliates.view')}
+                />
                 <AdminBrandSwitch />
                 <HelpButton />
                 <NotificationBell settingsHref="/admin/notifications" />

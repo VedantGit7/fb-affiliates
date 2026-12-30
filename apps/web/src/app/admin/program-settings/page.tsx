@@ -12,6 +12,8 @@ import { toast } from 'sonner';
 import { ListsCard } from '@/components/admin/lists-card';
 import { PortalLanguagesCard } from '@/components/admin/portal-languages-card';
 import { ProgramRulesCards } from '@/components/admin/program-rules-cards';
+import { SetupGuideSetting } from '@/components/admin/setup-guide-card';
+import { StaffMenuCard } from '@/components/admin/staff-menu-card';
 import { TrackingSetupCard } from '@/components/admin/tracking-setup-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -171,6 +173,10 @@ export default function ProgramSettingsPage() {
       <ListsCard canManage={canManage} />
 
       <PortalLanguagesCard canManage={canManage} />
+
+      <StaffMenuCard canManage={canManage} />
+
+      <SetupGuideSetting canManage={canManage} />
 
       {settings && (
         <TrackingSetupCard websiteUrl={settings.websiteUrl} refParam={refParam} trackerUrl={trackerUrl} />

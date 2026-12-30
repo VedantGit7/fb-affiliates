@@ -100,6 +100,9 @@ const PROGRAMME_SETTINGS = new Set(
     'email-services/[id]/test',
     'email-services/order',
     'master-splits',
+    // The staff menu choices, and the owner's first steps (counts only, no partner's data)
+    'menu',
+    'setup-guide',
     // The add forms' lists: managers, groups, the tag names in use, languages and two settings
     'affiliates/add-options',
     'partner-groups',

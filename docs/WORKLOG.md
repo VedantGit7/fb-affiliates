@@ -5,6 +5,36 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-30: Easier to find your way (built locally, not yet released)
+
+The second batch of the improvements list (OPEN-ITEMS 6.68; closes 4.105).
+
+**Changed**
+
+- *Program settings → Staff menu*: the owner unticks pages the programme does not use (`brands.hidden_menu_pages`, `/api/admin/menu`, audited). The menu follows at once and offers *Show N hidden pages*; hidden pages still open by link and through the search. Dashboard, Program settings and Settings cannot be hidden.
+- Search in the header (Ctrl+K): pages by title, group or other words, hidden ones marked, and partners by name, email or code. The menu, the setting and the search share `src/lib/admin-nav.ts`.
+- *First steps* on the staff dashboard (`/api/admin/setup-guide`, `src/lib/setup-guide.ts`): seven steps read from the data, marked by hand where the data cannot tell, hidden and shown again from Program settings (`brands.setup_guide`).
+- *Your first steps* on the partner dashboard (`/api/affiliate/first-steps`, `components/affiliate/first-steps.tsx`): five steps from their own data, in English and Spanish (25 texts), hidden and shown again from their Settings page (`affiliates.first_steps`); not for team members.
+- Migration `0061_menu_and_first_steps` (three columns with defaults).
+
+**Found by the tests**
+
+- The data-scope guard test flagged the two new staff routes; both are listed as programme settings (the setup guide reads counts only).
+- The header button was labelled "Search pages and partners", which clashed with the Countries page's own *Search* field in a browser test (and would for a screen reader too); it is now "Find pages and partners (Ctrl+K)" and still shows *Search*.
+- The partner browser test left the Settings page before the save had finished; it now waits for the button to change.
+
+**Checked**
+
+- Typecheck (web, db, connector), Biome on every changed file, i18n (es: 2709 translated, 0 missing), `next build`; no drift after 0061.
+- Unit tests: web 977, including the menu list (every page has a permission; the fixed pages cannot be hidden; search words).
+- Web API suite: 644 passed, 6 skipped, including 7 new cases (who may read and change the menu, refused pages, the audit, the owner's steps marked and hidden, a partner's steps from their data).
+- Browser tests, the whole suite: 95 passed, 1 skipped, including the new menu and partner first-steps test.
+- Walkthrough: staff at 800 px (the first-steps card, Ctrl+K finding Loyalty by "gold" and Mara Master by name, Enter opening her page, Staff menu hiding two pages and the menu following) and at phone width (search with a hidden page marked); partner Mara Master at phone width in English and in Spanish (marked a step, hid the list, showed it again from Settings). Her language, the portal languages, her first steps and the menu were put back afterwards.
+
+**Open**
+
+- One menu for all staff (no per-person menu). The team step counts staff in every brand. Not pushed.
+
 ## 2026-12-30: Quick wins (built locally, not yet released)
 
 Seven small changes to screens staff already use (OPEN-ITEMS 6.67; closes 4.103, 4.104, 5.13 and 6.58).

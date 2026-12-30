@@ -11,6 +11,7 @@ import { Download, KeyRound, ShieldCheck, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { FirstStepsSetting } from '@/components/affiliate/first-steps';
 import { AppsNotice } from '@/components/apps/apps-notice';
 import { CountrySelect, countryLabel } from '@/components/country-select';
 import { useT } from '@/components/i18n';
@@ -219,6 +220,8 @@ export default function PartnerSettingsPage() {
       </Card>
 
       <NotificationSettings />
+
+      <FirstStepsSetting />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>

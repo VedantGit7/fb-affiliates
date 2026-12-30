@@ -837,6 +837,16 @@ address is https; check with `curl -sI https://affiliates.fundedbeyond.com/login
 (look for `strict-transport-security`). Migration `0060_invite_reminder` adds one programme setting
 with a default, so the previous commit runs with it too.
 
+**Menu, search and first steps (6.68):** *Program settings → Staff menu* hides the pages the
+programme does not use from everyone's menu (untick, *Save menu*; *Show every page* undoes it). A
+hidden page still opens by its link and through the search; nobody gains or loses access. The
+*Search* button in the header (Ctrl+K) finds pages and partners. The dashboard shows *First steps*
+to staff who may see settings until every step is done; a step the system cannot see can be marked
+done, and *Hide this list* removes it (*Program settings → First steps on the dashboard* brings it
+back). Partners get their own *Your first steps* on their dashboard, which they can hide and bring
+back from their Settings page. Migration `0061_menu_and_first_steps` adds three columns with
+defaults, so the previous commit runs with it too.
+
 **How to undo it**
 
 - **A release:** set `IMAGE_TAG` back to the previous commit and Redeploy. Migrations only go

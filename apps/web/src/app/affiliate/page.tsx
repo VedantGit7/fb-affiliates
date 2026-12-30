@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { CompetitionsCard } from '@/components/affiliate/competitions';
 import { DashboardSwitch } from '@/components/affiliate/dashboard-switch';
 import { EarningsTeaser } from '@/components/affiliate/earnings-preview';
+import { FirstStepsCard } from '@/components/affiliate/first-steps';
 import { LoyaltyCard } from '@/components/affiliate/loyalty';
 import { OffersCard } from '@/components/affiliate/offers-card';
 /**
@@ -154,6 +155,8 @@ function PartnerDashboard() {
           }
         />
       </div>
+
+      <FirstStepsCard />
 
       {d && (
         <Card>

@@ -351,6 +351,8 @@ model Affiliate {
   partnerType            PartnerType              @default(INDIVIDUAL) @map("partner_type")
   complianceProfileId    String?                  @map("compliance_profile_id")
   complianceState        ComplianceState          @default(ACTION_NEEDED) @map("compliance_state")
+  // The partner's first-steps list on their dashboard: { hidden?: true, done?: [step keys marked done] }
+  firstSteps             Json                     @default("{}") @map("first_steps")
   compliancePaymentsHeld Boolean                  @default(false) @map("compliance_payments_held")
   complianceUpdatedAt    DateTime?                @map("compliance_updated_at")
   // Answers to the application questions, as asked: [{ questionId, label, value }]
@@ -1165,6 +1167,11 @@ model Brand {
   // A reminder to a partner who has not chosen a password, this many hours before the invitation
   // link stops working (0: no reminder). Short links get it halfway through instead.
   inviteReminderHours    Int              @default(24) @map("invite_reminder_hours")
+  // Staff menu pages the owner hid (their addresses, e.g. "/admin/loyalty"); they still open by
+  // link and through the menu search
+  hiddenMenuPages        String[]         @default([]) @map("hidden_menu_pages")
+  // The owner's first-steps list on the dashboard: { hidden?: true, done?: [step keys marked done] }
+  setupGuide             Json             @default("{}") @map("setup_guide")
   // The country code a phone field starts with (staff can pick another; the company is in Dubai)
   defaultPhoneCountry    String           @default("AE") @map("default_phone_country") @db.Char(2)
   // The partner a sub-affiliate applied under (their master) may approve or decline them, as staff can

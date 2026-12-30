@@ -10,6 +10,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { CountryMapCard, type CountryRow } from '@/components/admin/country-map';
+import { SetupGuideCard } from '@/components/admin/setup-guide-card';
 import {
   type DayPoint,
   KpiCards,
@@ -181,6 +182,8 @@ function AdminDashboard() {
           }
         />
       </div>
+
+      {can('settings.view') && <SetupGuideCard />}
 
       {!d ? (
         <div className="space-y-4">
