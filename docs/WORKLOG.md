@@ -11,7 +11,9 @@ Pushed `268e0ec..e08ffa0` (6.64, 6.65, 6.66 and the docs). The first CI run (`9e
 
 **Checked on staging (nothing saved or sent):** Partners opens on Active; the *Invited* tab lists the three partners added on 2026-12-28, each with "No working link" (their old one-hour links), and shows the settings card; *Add a partner* starts at AE +971 with "50 123 4567" and has the new fields. *Send again* was not pressed, as it would email real addresses. The browser pane refuses service workers on staging and production alike (CI's install test passes in Chrome).
 
-**Still open:** production (backup and restore point first, then `IMAGE_TAG` to `e08ffa0…` and Redeploy; migration 0059 runs), OPEN-ITEMS 6.66.
+**Production, same day:** full copy `20261230T105811Z` (database, readable copy and files, 121.2 MB, copied away) and restore point `before-e08ffa0`; `IMAGE_TAG` set to `e08ffa0…` (checked after a reload) and Redeploy (1 min 14 s, no errors). Read-only checks: migration `0059_invite_link_hours` finished, the brand reads 72 hours and AE; the three health addresses answer 200 (database up); signed out, the admin API answers 401. The back office itself was not opened on production (the pane is not signed in there). Rollback: `IMAGE_TAG` back to `268e0ec…` (0059 only adds two columns with defaults, so the older release runs on it).
+
+**Still open:** Funded Beyond to open Partners on production once (Active first, the Invited tab, *Add a partner* at +971); the three partners invited on 2026-12-28 on staging have no working link ("Send again" emails them).
 
 ---
 
