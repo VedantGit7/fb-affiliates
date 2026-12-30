@@ -15,7 +15,9 @@ Funded Beyond had to sign in again after every closed tab or browser, on several
 
 **Released to staging:** with Funded Beyond's yes, pushed `268e0ec`; CI run 52688550920 passed (check, integration, images); staging redeployed in Coolify (finished). In the pane, still signed in as staff, `affiliates-staging.fundedbeyond.com/` and `/login` opened the back office; from outside, signed out, `/` answers 307 to `/login` and `/login` 200.
 
-**Still open:** production (`IMAGE_TAG` to `268e0ec…`), OPEN-ITEMS 6.63.
+**Released to production:** Funded Beyond said to release. From Coolify's terminal on production's `backup` container: `backup.sh now` (full copy `20261230T061554Z`, readable copy and files, 107.6 MB kept, copied away to B2) and `pg_create_restore_point('before-268e0ec')` (9/D80014D0). `IMAGE_TAG` set to `268e0ec…` (one `IMAGE_TAG`, checked after a reload) and Redeploy: finished. `affiliates.`, `go.` and `affiliates-api.` health 200; signed out, `/` answers 307 to `/login` and `/login` 200. The pane's production tab was signed out, so the signed-in reopen was not tried there (no password sign-in by Claude); the same image passed it on staging.
+
+**Still open:** Funded Beyond to try it on production (sign in, close the browser, reopen the site), OPEN-ITEMS 6.63.
 
 ---
 
