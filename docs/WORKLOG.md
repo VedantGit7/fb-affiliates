@@ -5,6 +5,15 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-31: Quick wins, easier navigation and staff and partner improvements on staging
+
+Pushed the 6.67, 6.68 and 6.69 commits and put staging on `5350004`.
+
+- The first CI run failed on two things that only an empty database or the whole tree shows: the first-steps API test expected a partner to exist already (it now makes its own), and one line of the plans browser test was not formatted. Fixed in `5350004`; CI then passed (check, integration, images; in the images job two browser tests passed on a retry: advertiser portal, wrong passwords).
+- Staging: the three health addresses answer; System health shows web, tracker, API and worker all at `5350004` (migrations 0060 to 0063 ran). HSTS: `curl -sI` on the portal and back office now shows `strict-transport-security: max-age=63072000; includeSubDomains`; the tracker and API addresses do not send it (as built); production does not send it yet (it runs `e50798d`).
+- Walkthrough on staging as staff at 800 px and phone width, saving nothing: the daily summary card (left off, so no real email goes out), *My menu* (opened, closed without saving), the partners list with the *Sign-up answers* filter and column, *Payouts → Settings* with *Ask before approving* on and *Send on approval* off. No sideways scroll.
+- Open: production release (needs the owner's yes), then HSTS on production.
+
 ## 2026-12-31: Staff and partner improvements (built locally, not yet released)
 
 The rest of the improvements list (OPEN-ITEMS 6.69; closes 4.46, 4.50, 4.56, 4.106 and 4.107, and the two left-opens of 6.67 and 6.68).
