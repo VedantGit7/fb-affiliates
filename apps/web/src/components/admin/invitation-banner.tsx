@@ -54,6 +54,9 @@ export function InvitationBanner({ affiliateId, canSend }: { affiliateId: string
 
   if (!state || state.accepted) return null;
   const expired = !state.expiresAt || new Date(state.expiresAt) <= new Date();
+  const link = expired
+    ? 'the link no longer works.'
+    : `the link works until ${when(state.expiresAt as string)}.`;
   return (
     <div
       className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
@@ -61,8 +64,9 @@ export function InvitationBanner({ affiliateId, canSend }: { affiliateId: string
     >
       <p className="min-w-0 flex-[1_1_16rem]">
         <span className="font-medium">Invited, no password yet.</span>{' '}
-        {state.sentAt ? `Last invitation sent ${when(state.sentAt)}; ` : ''}
-        {expired ? 'the link no longer works.' : `the link works until ${when(state.expiresAt as string)}.`}
+        {state.sentAt
+          ? `Last invitation sent ${when(state.sentAt)}; ${link}`
+          : link.charAt(0).toUpperCase() + link.slice(1)}
       </p>
       {canSend && (
         <Button size="sm" variant={expired ? 'default' : 'outline'} disabled={busy} onClick={send}>
