@@ -198,6 +198,8 @@ test('the Invited tab lists partners without a password, with their link, and se
   });
 
   await page.goto(`${BASE_URL}/admin/partners`);
+  // Without a tab in the address the page opens on Active, not Invited
+  await expect(page.getByRole('tab', { name: /^Active/ })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('tab', { name: /^Invited/ }).click();
   await expect(page).toHaveURL(/tab=invited/);
   await expect(page.getByText('How long an invitation link works')).toBeVisible();

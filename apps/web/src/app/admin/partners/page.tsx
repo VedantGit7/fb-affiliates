@@ -174,7 +174,10 @@ function PartnersGrid() {
   const { user } = useAuth();
   const can = (p: string) => !!user?.permissions?.includes(p);
 
-  const tab = TABS.find((t) => t.key === params.get('tab')) ?? TABS[1];
+  // Without a tab in the address: Active (by name, not by place in the list)
+  const tab =
+    TABS.find((t) => t.key === params.get('tab')) ??
+    (TABS.find((t) => t.key === 'active') as (typeof TABS)[number]);
   const [data, setData] = useState<ListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string[]>([]);
