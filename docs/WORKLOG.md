@@ -13,7 +13,9 @@ Funded Beyond had to sign in again after every closed tab or browser, on several
 
 **Checked:** unit tests for `landingFor` (web units 959); new e2e `stay-signed-in.spec.ts` (a partner through the page, then a restart: `/`, `/login`, `/login?next=/affiliate/subs` and `/login?next=/admin` land in the portal; suspended, the form shows; staff through the page with a two-step code, then a restart: `/` and `/login?next=/admin/partners` land in the back office) with `auth.spec` and `access.spec`: 8/8. Typecheck and Biome clean. In the pane, `localhost:3100/` took a partner signed in two days earlier straight to the portal.
 
-**Still open:** release (push, CI, staging, production `IMAGE_TAG`), OPEN-ITEMS 6.63.
+**Released to staging:** with Funded Beyond's yes, pushed `268e0ec`; CI run 52688550920 passed (check, integration, images); staging redeployed in Coolify (finished). In the pane, still signed in as staff, `affiliates-staging.fundedbeyond.com/` and `/login` opened the back office; from outside, signed out, `/` answers 307 to `/login` and `/login` 200.
+
+**Still open:** production (`IMAGE_TAG` to `268e0ec…`), OPEN-ITEMS 6.63.
 
 ---
 
