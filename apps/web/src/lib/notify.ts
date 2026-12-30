@@ -22,6 +22,7 @@ import {
   queueEmail,
   queueStaffAlert,
   staffToNotify,
+  translateFor,
 } from '@fb/mail';
 import type { PartnerStatus } from '@fb/shared/partners';
 import { logger } from '@fb/telemetry/log';
@@ -163,6 +164,32 @@ async function tellMaster(affiliateId: string): Promise<void> {
     });
   } catch (e) {
     log.error('sub application notice could not be made', e);
+  }
+}
+
+/**
+ * Staff added someone as a sub-affiliate under a partner: the master gets a notice in their
+ * portal, in their own language (no email).
+ */
+export async function notifySubAddedByStaff(masterId: string, subName: string): Promise<void> {
+  try {
+    const m = await prisma.affiliate.findUnique({
+      where: { id: masterId },
+      select: { userId: true, brandId: true },
+    });
+    if (!m) return;
+    const tr = await translateFor(prisma, m.userId);
+    await createNotification(prisma, {
+      userId: m.userId,
+      brandId: m.brandId,
+      category: 'account',
+      kind: 'sub_added_by_staff',
+      title: tr('{sub} was added as your sub-affiliate', { sub: subName }),
+      body: tr('The team added them under you. You see them on your Sub-affiliates page.'),
+      url: '/affiliate/subs',
+    });
+  } catch (e) {
+    log.error('sub added notice could not be made', e);
   }
 }
 

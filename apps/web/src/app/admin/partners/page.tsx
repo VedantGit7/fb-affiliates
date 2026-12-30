@@ -18,6 +18,7 @@ import {
   Trash2,
   Upload,
   UserCheck,
+  UserPlus,
   UserX,
   X,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { AddSubDialog } from '@/components/admin/add-sub-dialog';
 import { MasterSplitsRow } from '@/components/admin/master-splits';
 import {
   PartnerStatusBadge,
@@ -186,6 +188,7 @@ function PartnersGrid() {
     groups: { id: string; name: string }[];
   } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [subOpen, setSubOpen] = useState(false);
   const [newPartner, setNewPartner] = useState({ name: '', email: '' });
   const [added, setAdded] = useState<{ email: string; warning?: string } | null>(null);
   const [tagDialog, setTagDialog] = useState<'addTag' | 'removeTag' | null>(null);
@@ -562,6 +565,11 @@ function PartnersGrid() {
           {can('affiliates.manage') && (
             <Button size="sm" onClick={() => setCreateOpen(true)}>
               <Plus className="mr-2 h-4 w-4" /> Add partner
+            </Button>
+          )}
+          {can('affiliates.manage') && (
+            <Button size="sm" onClick={() => setSubOpen(true)}>
+              <UserPlus className="mr-2 h-4 w-4" /> Add sub-affiliate
             </Button>
           )}
         </div>
@@ -1417,6 +1425,8 @@ function PartnersGrid() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AddSubDialog open={subOpen} onOpenChange={setSubOpen} onAdded={() => void load()} />
     </div>
   );
 }

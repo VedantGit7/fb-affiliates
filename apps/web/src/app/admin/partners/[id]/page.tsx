@@ -488,6 +488,9 @@ function PartnerDetail() {
           <SubAffiliatesTab
             id={id}
             referralCode={detail.partner.referralCode}
+            name={detail.partner.name}
+            email={detail.partner.email}
+            status={detail.partner.status}
             currency={detail.balance.currency}
             active={tab === 'subs'}
             canManage={can('affiliates.manage')}

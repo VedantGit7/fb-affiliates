@@ -4,4 +4,6 @@ import { z } from 'zod';
 export const affiliateCreateSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
   email: z.string().email('Invalid email address').max(254),
+  /** Add them as a sub-affiliate under this partner (their master) */
+  masterId: z.string().trim().min(1).max(40).optional(),
 });

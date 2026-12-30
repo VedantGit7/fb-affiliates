@@ -10,7 +10,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { cleanup, createTestUser, prisma, setPartnerStatus, signupFields, trackUser } from '../helpers/db';
 import { BASE_URL, testIp, uniqueEmail } from '../helpers/env';
 import { secretFromOtpauthUri, totp } from '../helpers/totp';
-import { pickCountry } from '../helpers/ui';
+import { pickCountry, pickPartner } from '../helpers/ui';
 
 const run = randomBytes(3).toString('hex');
 const name = `E2E overrides ${run}`;
@@ -135,16 +135,16 @@ test('a partner invites a sub, staff see and move them, and the simulator shows 
   await move.getByLabel('Reason').fill('Joined the wrong team');
   await move.getByRole('button', { name: 'Remove the master' }).click();
   await expect(page.getByTestId('master')).toContainText('None: at the top of the tree');
-  await move.getByLabel('New master’s referral code').fill(masterCode);
+  await pickPartner(page, 'New master', masterCode, masterCode);
   await move.getByLabel('Reason').fill('Back with their team');
   await move.getByRole('button', { name: 'Move under this master' }).click();
   await expect(page.getByTestId('master')).toContainText(masterCode);
   await expect(page.getByRole('row').filter({ hasText: 'Back with their team' })).toBeVisible();
-  // The sub cannot go under their own sub-tree: here, under themselves
-  await move.getByLabel('New master’s referral code').fill(sub.referralCode);
-  await move.getByLabel('Reason').fill('Loop');
-  await move.getByRole('button', { name: 'Move under this master' }).click();
-  await expect(page.getByText('a partner cannot be their own master')).toBeVisible();
+  // The sub is not offered as their own master
+  await move.getByLabel('New master', { exact: true }).click();
+  await page.getByPlaceholder('Search by name, email or code').fill(sub.referralCode);
+  await expect(page.getByText(`No partner matches “${sub.referralCode}”.`)).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // The simulator shows the sub's commission and the master's override
   await page.goto(`${BASE_URL}/admin/plans`);

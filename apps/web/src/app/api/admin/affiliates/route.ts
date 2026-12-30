@@ -1,14 +1,17 @@
+import type { Prisma } from '@fb/db';
+import { autoPlaceBinary, setMaster, TreeError } from '@fb/engine';
 import { STATE_LABEL } from '@fb/shared/compliance';
 import { PARTNER_STATUS_LABELS } from '@fb/shared/partners';
 import { logger } from '@fb/telemetry/log';
 import { type NextRequest, NextResponse } from 'next/server';
-import { visibleAffiliateIds } from '@/lib/access';
+import { inScope, visibleAffiliateIds } from '@/lib/access';
 import { logAuditAction } from '@/lib/audit';
 import { auth, PARTNER_INVITE_REDIRECT } from '@/lib/auth';
 import { subtree, unitDepths } from '@/lib/brand-admin';
 import { brandNow } from '@/lib/brand-context';
 import { toCsv } from '@/lib/csv';
 import { currentBrandId } from '@/lib/current-brand';
+import { notifySubAddedByStaff } from '@/lib/notify';
 import {
   listPartners,
   managerCandidates,
@@ -142,7 +145,9 @@ export async function GET(request: NextRequest) {
 /**
  * Adds a partner by hand (ADM-1). The account is active straight away and the partner is emailed a
  * link to choose their own password: staff never see or set it (step 2.1 replaced Refferq's
- * "temporary password shown once").
+ * "temporary password shown once"). With `masterId` they are added as a sub-affiliate under that
+ * partner in the same step, as if they had joined through the master's sub link (placed in the
+ * binary tree too when the programme does that), and the master gets a notice in their portal.
  */
 export async function POST(request: NextRequest) {
   const denied = requirePermission(request, 'affiliates.manage');
@@ -153,8 +158,17 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: 'Validation failed', details: parsed.error.issues }, { status: 400 });
   }
-  const { name } = parsed.data;
+  const { name, masterId } = parsed.data;
   const email = parsed.data.email.toLowerCase().trim();
+  // A master the caller may see (their data scope), of this brand (the client is brand-scoped)
+  const master = masterId
+    ? await prisma.affiliate.findUnique({
+        where: { id: masterId },
+        select: { id: true, referralCode: true },
+      })
+    : null;
+  if (masterId && (!master || !inScope(await visibleAffiliateIds(request), master.id)))
+    return NextResponse.json({ error: 'Choose a master from the list' }, { status: 400 });
 
   // A person who is already a partner of another brand joins this one with the same sign-in (ROL-4)
   const known = await prisma.user.findUnique({
@@ -169,7 +183,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
   }
 
-  const { affiliate, user } = await prisma.$transaction(async (tx) => {
+  let created: Awaited<ReturnType<typeof addPartner>>;
+  try {
+    created = await prisma.$transaction((tx) => addPartner(tx));
+  } catch (e) {
+    if (e instanceof TreeError) return NextResponse.json({ error: e.message }, { status: 409 });
+    throw e;
+  }
+  const { affiliate, user } = created;
+  async function addPartner(tx: Prisma.TransactionClient) {
     const user = known
       ? await tx.user.update({ where: { id: known.id }, data: { status: 'ACTIVE' } })
       : await tx.user.create({ data: { email, name, role: 'AFFILIATE', status: 'ACTIVE' } });
@@ -183,16 +205,27 @@ export async function POST(request: NextRequest) {
         statusReason: 'Added by staff',
       },
     });
+    if (master) {
+      await setMaster(tx, {
+        affiliateId: affiliate.id,
+        masterId: master.id,
+        reason: 'Added by staff',
+        by: actor?.userId ?? null,
+        via: 'STAFF',
+      });
+      await autoPlaceBinary(tx, affiliate.id, master.id, new Date());
+    }
     return { affiliate, user };
-  });
+  }
   await logAuditAction({
     request,
     actorId: actor?.userId ?? null,
     action: 'partner.created',
     objectType: 'affiliate',
     objectId: affiliate.id,
-    payload: { email },
+    payload: { email, ...(master && { master: master.id, masterCode: master.referralCode }) },
   });
+  if (master) await notifySubAddedByStaff(master.id, name);
 
   const result = {
     success: true,
@@ -203,6 +236,7 @@ export async function POST(request: NextRequest) {
       email: user.email,
       referralCode: affiliate.referralCode,
       createdAt: affiliate.createdAt,
+      master: master?.referralCode ?? null,
     },
   };
   try {

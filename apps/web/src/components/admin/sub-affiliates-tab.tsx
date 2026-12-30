@@ -1,11 +1,13 @@
 'use client';
 
-import { Copy, Loader2 } from 'lucide-react';
+import { Copy, Loader2, UserPlus } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { AddSubDialog } from '@/components/admin/add-sub-dialog';
 import { SplitChoicesCard } from '@/components/admin/master-splits';
 import { BinaryCard, SplitCard } from '@/components/admin/network-cards';
+import { PartnerPicker, type PickedPartner } from '@/components/admin/partner-picker';
 /**
  * The Sub-affiliates tab of a partner's profile (ADM-3, MT-1, MT-5): who their master is and the
  * chain above, moving them (with everyone below) under another master, their split with the master
@@ -47,12 +49,18 @@ interface Data {
 export function SubAffiliatesTab({
   id,
   referralCode,
+  name,
+  email,
+  status,
   currency,
   active,
   canManage,
 }: {
   id: string;
   referralCode: string;
+  name: string;
+  email: string;
+  status: string;
   currency: string;
   active: boolean;
   canManage: boolean;
@@ -60,7 +68,12 @@ export function SubAffiliatesTab({
   const tr = useT();
   const [range, setRange] = useState(defaultRange);
   const [data, setData] = useState<Data | null | undefined>(undefined);
-  const [masterCode, setMasterCode] = useState('');
+  const [newMaster, setNewMaster] = useState<PickedPartner | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const self = useMemo<PickedPartner>(
+    () => ({ id, name, email, referralCode, status }),
+    [id, name, email, referralCode, status],
+  );
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -92,7 +105,7 @@ export function SubAffiliatesTab({
       toast.success(
         body.changed ? (code ? `Now under ${body.master}` : 'Now at the top of the tree') : 'Nothing changed',
       );
-      setMasterCode('');
+      setNewMaster(null);
       setReason('');
       load();
     } catch (e) {
@@ -174,18 +187,20 @@ export function SubAffiliatesTab({
                 Moves {referralCode} and everyone below them. New sales follow the new tree; overrides already
                 made stay with the masters who earned them.
               </div>
-              <div className="grid gap-2 sm:grid-cols-[12rem_1fr]">
-                <div className="space-y-1">
+              <div className="grid gap-2 lg:grid-cols-2">
+                <div className="min-w-0 space-y-1">
                   <Label htmlFor="master-code" className="text-xs">
-                    New master’s referral code
+                    New master
                   </Label>
-                  <Input
+                  <PartnerPicker
                     id="master-code"
-                    value={masterCode}
-                    onChange={(e) => setMasterCode(e.target.value)}
+                    value={newMaster}
+                    onChange={setNewMaster}
+                    exclude={id}
+                    placeholder="Select master"
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <Label htmlFor="master-reason" className="text-xs">
                     Reason
                   </Label>
@@ -200,8 +215,8 @@ export function SubAffiliatesTab({
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
-                  disabled={saving || !masterCode.trim() || reason.trim().length < 3}
-                  onClick={() => move(masterCode.trim())}
+                  disabled={saving || !newMaster || reason.trim().length < 3}
+                  onClick={() => newMaster && move(newMaster.referralCode)}
                 >
                   {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Move under this master
@@ -239,7 +254,14 @@ export function SubAffiliatesTab({
               Everyone below {referralCode}, at any depth, with their results over the dates chosen.
             </CardDescription>
           </div>
-          <DateRange from={range.from} to={range.to} onChange={setRange} />
+          <div className="flex flex-wrap items-end gap-2">
+            <DateRange from={range.from} to={range.to} onChange={setRange} />
+            {canManage && (
+              <Button size="sm" onClick={() => setAddOpen(true)}>
+                <UserPlus className="mr-2 h-4 w-4" /> Add a sub
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           {data.subs.length === 0 ? (
@@ -306,6 +328,7 @@ export function SubAffiliatesTab({
           )}
         </CardContent>
       </Card>
+      {canManage && <AddSubDialog open={addOpen} onOpenChange={setAddOpen} master={self} onAdded={load} />}
     </div>
   );
 }

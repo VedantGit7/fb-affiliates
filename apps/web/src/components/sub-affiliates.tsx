@@ -57,7 +57,11 @@ export interface OverrideRules {
   deeper?: string | null;
 }
 
-const VIA: Record<string, string> = { SUB_LINK: msg('sub link'), INVITE: msg('invite link') };
+const VIA: Record<string, string> = {
+  SUB_LINK: msg('sub link'),
+  INVITE: msg('invite link'),
+  STAFF: msg('added by the team'),
+};
 const STATE: Record<Invite['state'], string> = {
   ACTIVE: msg('Working'),
   WITHDRAWN: msg('Withdrawn'),

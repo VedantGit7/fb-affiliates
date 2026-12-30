@@ -44,8 +44,8 @@ export interface SetMasterInput {
   masterId: string | null;
   reason?: string | null;
   by?: string | null;
-  /** How the partner joined, when this is their sign-up */
-  via?: 'SUB_LINK' | 'INVITE';
+  /** How the partner joined, when this is their sign-up (STAFF: added by staff under the master) */
+  via?: 'SUB_LINK' | 'INVITE' | 'STAFF';
   now?: Date;
 }
 

@@ -793,6 +793,15 @@ theirs. The first release with it adds migration `0058_master_splits` (new colum
 and one table; it marks the subs that already have a split as set by staff), which the previous
 commit also runs with.
 
+**Adding someone straight under a master:** Partners → *Add sub-affiliate* (or, on the master's
+Sub-affiliates tab, *Add a sub*, with that partner already chosen). Enter the name and email and
+pick the master from the list (search by name, email, company or code; every status is listed,
+only partners within your data scope). The new partner is active at once, gets the usual email to
+choose a password, sits under the master from that moment (binary tree too when the programme
+places new subs there), and the master gets a notice in their portal (no email). Someone who
+already has an account is refused: move them with *Change master* on their own Sub-affiliates tab
+instead, which uses the same searchable list. No migration.
+
 **How to undo it**
 
 - **A release:** set `IMAGE_TAG` back to the previous commit and Redeploy. Migrations only go

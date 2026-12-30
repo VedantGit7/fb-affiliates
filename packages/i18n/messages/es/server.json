@@ -726,5 +726,7 @@
   "Funded Beyond sets the splits of sub-affiliates in this program": "En este programa, Funded Beyond fija el reparto de los subafiliados",
   "You already have a group with this name": "Ya tienes un grupo con este nombre",
   "Group not found": "No se encontró el grupo",
-  "At most 50 groups": "Como máximo 50 grupos"
+  "At most 50 groups": "Como máximo 50 grupos",
+  "{sub} was added as your sub-affiliate": "{sub} se ha añadido como tu subafiliado",
+  "The team added them under you. You see them on your Sub-affiliates page.": "El equipo lo ha añadido bajo ti. Lo ves en tu página de Subafiliados."
 }
