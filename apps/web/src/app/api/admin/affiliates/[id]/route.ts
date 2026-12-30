@@ -175,7 +175,19 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       heldUntil: a.holdUntil,
       confirmed: verifiedAt != null,
     })),
-    options: { managers, groups, units },
+    options: {
+      managers,
+      groups,
+      units,
+      // The phone field's first country code when the partner has no number (Partners page setting)
+      phoneCountry:
+        (
+          await prisma.brand.findUnique({
+            where: { id: affiliate.brandId },
+            select: { defaultPhoneCountry: true },
+          })
+        )?.defaultPhoneCountry ?? 'AE',
+    },
     postbacks: {
       shareAmounts: affiliate.postbackAmounts,
       active: postbacks.find((p) => p.isActive)?._count._all ?? 0,

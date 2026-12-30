@@ -15,6 +15,7 @@ import {
   Download,
   Plus,
   Search,
+  Send,
   Trash2,
   Upload,
   UserCheck,
@@ -27,6 +28,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AddPartnerDialog } from '@/components/admin/add-partner-dialog';
+import { InvitationSettings } from '@/components/admin/invitation-settings';
 import { MasterSplitsRow } from '@/components/admin/master-splits';
 import {
   PartnerStatusBadge,
@@ -92,6 +94,8 @@ interface ListResponse {
   page: number;
   pageSize: number;
   counts: Record<string, number>;
+  /** The Invited tab: the last link sent to each partner */
+  invitations?: Record<string, { sentAt: string; expiresAt: string } | null>;
   managers: { id: string; name: string; email: string }[];
   groups: { id: string; name: string }[];
   units: { id: string; name: string; depth: number }[];
@@ -136,6 +140,8 @@ const COLUMNS_KEY = 'fb.partners.columns';
 
 const TABS: { key: string; label: string; statuses: string }[] = [
   { key: 'queue', label: 'Approval queue', statuses: 'PENDING' },
+  // Added by staff, not yet chosen a password (any status); counted on its own
+  { key: 'invited', label: 'Invited', statuses: '' },
   { key: 'active', label: 'Active', statuses: 'ACTIVE' },
   { key: 'suspended', label: 'Suspended', statuses: 'SUSPENDED,INACTIVE' },
   { key: 'rejected', label: 'Rejected', statuses: 'REJECTED' },
@@ -215,6 +221,7 @@ function PartnersGrid() {
       if (v) q.set(k, v);
     }
     if (tab.statuses) q.set('status', tab.statuses);
+    if (tab.key === 'invited') q.set('invited', '1');
     q.set('sort', params.get('sort') ?? (tab.key === 'queue' ? 'createdAt' : 'createdAt'));
     q.set('dir', params.get('dir') ?? 'desc');
     q.set('page', params.get('page') ?? '1');
@@ -311,6 +318,24 @@ function PartnersGrid() {
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Sends the invitation again to these partners, one after another */
+  async function resend(ids: string[]) {
+    setBusy(true);
+    let sent = 0;
+    const failed: string[] = [];
+    for (const id of ids) {
+      const res = await fetch(`/api/admin/affiliates/${encodeURIComponent(id)}/invitation`, {
+        method: 'POST',
+      });
+      if (res.ok) sent++;
+      else failed.push((await res.json().catch(() => ({}))).error ?? `Failed (${res.status})`);
+    }
+    setBusy(false);
+    if (sent) toast.success(sent === 1 ? 'Invitation sent again' : `${sent} invitations sent again`);
+    if (failed.length) toast.error(failed[0]);
+    await load();
   }
 
   async function openPlan() {
@@ -561,9 +586,12 @@ function PartnersGrid() {
 
       <div className="flex flex-wrap gap-1 border-b" role="tablist" aria-label="Partner status">
         {TABS.map((t) => {
-          const n = t.statuses
-            ? t.statuses.split(',').reduce((s, k) => s + (data?.counts[k] ?? 0), 0)
-            : Object.values(data?.counts ?? {}).reduce((s, v) => s + v, 0);
+          const n =
+            t.key === 'invited'
+              ? (data?.counts.INVITED ?? 0)
+              : t.statuses
+                ? t.statuses.split(',').reduce((s, k) => s + (data?.counts[k] ?? 0), 0)
+                : Object.entries(data?.counts ?? {}).reduce((s, [k, v]) => (k === 'INVITED' ? s : s + v), 0);
           const on = t.key === tab.key;
           return (
             <button
@@ -672,6 +700,8 @@ function PartnersGrid() {
           </CardContent>
         </Card>
       )}
+
+      {tab.key === 'invited' && <InvitationSettings canManage={can('settings.manage')} />}
 
       {tab.key === 'queue' && invites && (
         <Card>
@@ -846,6 +876,11 @@ function PartnersGrid() {
       {selected.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2 text-sm">
           <span className="px-1 font-medium">{selected.length} selected</span>
+          {tab.key === 'invited' && can('affiliates.manage') && (
+            <Button size="sm" disabled={busy} onClick={() => resend(selected)}>
+              <Send className="mr-2 h-4 w-4" /> Send invitations again
+            </Button>
+          )}
           {can('affiliates.approve') && allPending && (
             <>
               <Button
@@ -983,7 +1018,9 @@ function PartnersGrid() {
             <p className="py-12 text-center text-sm text-muted-foreground">
               {tab.key === 'queue'
                 ? 'No partners are waiting for approval.'
-                : 'No partners match these filters.'}
+                : tab.key === 'invited'
+                  ? 'Everyone you added has chosen a password. Partners you add are listed here until they do.'
+                  : 'No partners match these filters.'}
             </p>
           ) : (
             <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
@@ -999,6 +1036,7 @@ function PartnersGrid() {
                     </TableHead>
                     <SortHead label="Partner" sortKey="name" sort={sort} dir={dir} onSort={sortBy} />
                     {tab.key === 'queue' && <TableHead>Decide</TableHead>}
+                    {tab.key === 'invited' && <TableHead>Invitation</TableHead>}
                     {COLUMNS.filter((c) => show(c.key)).map((c) =>
                       'sort' in c ? (
                         <SortHead
@@ -1075,6 +1113,17 @@ function PartnersGrid() {
                           ) : (
                             '—'
                           )}
+                        </TableCell>
+                      )}
+                      {tab.key === 'invited' && (
+                        <TableCell className="min-w-44 text-sm">
+                          <InvitationCell
+                            link={data?.invitations?.[r.id] ?? null}
+                            canSend={can('affiliates.manage')}
+                            busy={busy}
+                            onSend={() => resend([r.id])}
+                            who={r.name}
+                          />
                         </TableCell>
                       )}
                       {show('status') && (
@@ -1347,6 +1396,58 @@ function PartnersGrid() {
         canAssignPlan={can('plans.manage')}
         onAdded={() => void load()}
       />
+    </div>
+  );
+}
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+/** The Invited tab: when the last link went and whether it still works, and sending it again */
+function InvitationCell({
+  link,
+  canSend,
+  busy,
+  onSend,
+  who,
+}: {
+  link: { sentAt: string; expiresAt: string } | null;
+  canSend: boolean;
+  busy: boolean;
+  onSend: () => void;
+  who: string;
+}) {
+  const expired = !link || new Date(link.expiresAt) <= new Date();
+  return (
+    <div className="space-y-1">
+      {link ? (
+        <>
+          <div className="whitespace-nowrap">Sent {when(link.sentAt)}</div>
+          <div
+            className={`whitespace-nowrap text-xs ${expired ? 'text-destructive' : 'text-muted-foreground'}`}
+          >
+            {expired ? `Link ended ${when(link.expiresAt)}` : `Works until ${when(link.expiresAt)}`}
+          </div>
+        </>
+      ) : (
+        <div className="text-xs text-destructive">No working link</div>
+      )}
+      {canSend && (
+        <Button
+          size="sm"
+          variant={expired ? 'default' : 'outline'}
+          disabled={busy}
+          aria-label={`Send the invitation to ${who} again`}
+          onClick={onSend}
+        >
+          Send again
+        </Button>
+      )}
     </div>
   );
 }

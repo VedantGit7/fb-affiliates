@@ -1160,6 +1160,10 @@ model Brand {
   autoApproveAffiliates  Boolean          @default(false) @map("auto_approve_affiliates")
   // Only people with an invite link can apply (BEY-6)
   inviteOnly             Boolean          @default(false) @map("invite_only")
+  // How long the link in a partner invitation (staff added the partner) works, in hours (1–168)
+  inviteLinkHours        Int              @default(72) @map("invite_link_hours")
+  // The country code a phone field starts with (staff can pick another; the company is in Dubai)
+  defaultPhoneCountry    String           @default("AE") @map("default_phone_country") @db.Char(2)
   // The partner a sub-affiliate applied under (their master) may approve or decline them, as staff can
   subApprovalByMaster    Boolean          @default(true) @map("sub_approval_by_master")
   // Partners choose the split of their own subs' commissions (MT-4), up to this share

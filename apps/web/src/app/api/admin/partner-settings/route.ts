@@ -2,13 +2,17 @@
  * Partner program settings that belong with partner management: auto-approve new sign-ups
  * (SPEC ADM-2), invite-only joining (BEY-6), whether a partner may approve or decline the
  * sub-affiliates who apply under them, and where a partner joining through a sub link goes in
- * the binary tree (BEY-12: OFF, LEFT, RIGHT or WEAKER leg of their master). Seeing them needs affiliates.view; changing
- * them, settings.manage.
+ * the binary tree (BEY-12: OFF, LEFT, RIGHT or WEAKER leg of their master), how long the link in
+ * a partner invitation works (1–168 hours) and the country code phone fields start with. Seeing
+ * them needs affiliates.view; changing them, settings.manage.
  */
+
+import { isCountry } from '@fb/shared/countries';
 import { type NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { logAuditAction } from '@/lib/audit';
 import { brandNow } from '@/lib/brand-context';
+import { INVITE_HOURS } from '@/lib/invite-link';
 import { requirePermission } from '@/lib/permissions';
 import { prisma } from '@/lib/prisma';
 
@@ -25,6 +29,8 @@ export async function GET(request: NextRequest) {
       inviteOnly: true,
       subApprovalByMaster: true,
       binaryPlacement: true,
+      inviteLinkHours: true,
+      defaultPhoneCountry: true,
     },
   });
   return NextResponse.json(present(brand));
@@ -35,11 +41,15 @@ const present = (b: {
   inviteOnly: boolean;
   subApprovalByMaster: boolean;
   binaryPlacement: string;
+  inviteLinkHours: number;
+  defaultPhoneCountry: string;
 }) => ({
   autoApprove: b.autoApproveAffiliates,
   inviteOnly: b.inviteOnly,
   masterApproves: b.subApprovalByMaster,
   binaryPlacement: b.binaryPlacement,
+  inviteHours: b.inviteLinkHours,
+  phoneCountry: b.defaultPhoneCountry,
 });
 
 export async function PUT(request: NextRequest) {
@@ -51,21 +61,21 @@ export async function PUT(request: NextRequest) {
       inviteOnly: z.boolean().optional(),
       masterApproves: z.boolean().optional(),
       binaryPlacement: z.enum(['OFF', 'LEFT', 'RIGHT', 'WEAKER']).optional(),
+      inviteHours: z.number().int().min(INVITE_HOURS.min).max(INVITE_HOURS.max).optional(),
+      phoneCountry: z
+        .string()
+        .transform((c) => c.toUpperCase())
+        .refine(isCountry)
+        .optional(),
     })
     .strict()
-    .refine(
-      (b) =>
-        b.autoApprove !== undefined ||
-        b.inviteOnly !== undefined ||
-        b.masterApproves !== undefined ||
-        b.binaryPlacement !== undefined,
-    )
+    .refine((b) => Object.values(b).some((v) => v !== undefined))
     .safeParse(await request.json().catch(() => ({})));
   if (!parsed.success)
     return NextResponse.json(
       {
         error:
-          'Send { autoApprove: true | false }, { inviteOnly: true | false }, { masterApproves: true | false } and/or { binaryPlacement: OFF | LEFT | RIGHT | WEAKER }',
+          'Send { autoApprove: true | false }, { inviteOnly: true | false }, { masterApproves: true | false }, { binaryPlacement: OFF | LEFT | RIGHT | WEAKER }, { inviteHours: 1–168 } and/or { phoneCountry: a country code }',
       },
       { status: 400 },
     );
@@ -76,12 +86,16 @@ export async function PUT(request: NextRequest) {
       ...(parsed.data.inviteOnly !== undefined && { inviteOnly: parsed.data.inviteOnly }),
       ...(parsed.data.masterApproves !== undefined && { subApprovalByMaster: parsed.data.masterApproves }),
       ...(parsed.data.binaryPlacement !== undefined && { binaryPlacement: parsed.data.binaryPlacement }),
+      ...(parsed.data.inviteHours !== undefined && { inviteLinkHours: parsed.data.inviteHours }),
+      ...(parsed.data.phoneCountry !== undefined && { defaultPhoneCountry: parsed.data.phoneCountry }),
     },
     select: {
       autoApproveAffiliates: true,
       inviteOnly: true,
       subApprovalByMaster: true,
       binaryPlacement: true,
+      inviteLinkHours: true,
+      defaultPhoneCountry: true,
     },
   });
   await logAuditAction({
@@ -94,7 +108,9 @@ export async function PUT(request: NextRequest) {
           ? 'PARTNER_INVITE_ONLY_CHANGED'
           : parsed.data.masterApproves !== undefined
             ? 'PARTNER_SUB_APPROVAL_CHANGED'
-            : 'PARTNER_BINARY_PLACEMENT_CHANGED',
+            : parsed.data.binaryPlacement !== undefined
+              ? 'PARTNER_BINARY_PLACEMENT_CHANGED'
+              : 'PARTNER_INVITE_SETTINGS_CHANGED',
     objectType: 'BRAND',
     objectId: brandHere(),
     payload: parsed.data,

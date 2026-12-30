@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
       notificationPrefs: true,
       createdAt: true,
       user: { select: { name: true, email: true, twoFactorEnabled: true } },
+      brand: { select: { defaultPhoneCountry: true } },
     },
   });
   return NextResponse.json({
@@ -45,6 +46,8 @@ export async function GET(request: NextRequest) {
     companyName: a.companyName,
     country: a.country,
     phone: a.phone,
+    // The phone field's first country code when they have no number and no country yet
+    phoneCountry: a.country ?? a.brand.defaultPhoneCountry,
     telegram: a.telegram,
     website: a.website,
     address: a.address,
@@ -93,7 +96,7 @@ export async function PUT(request: NextRequest) {
     const p = normalisePhone(rest.phone);
     if (!p)
       return NextResponse.json(
-        { error: 'Enter your phone number in international form, e.g. +44 20 7946 0000' },
+        { error: 'Enter your phone number with its country code, e.g. +971 50 123 4567' },
         { status: 400 },
       );
     rest.phone = p;

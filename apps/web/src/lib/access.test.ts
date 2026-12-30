@@ -100,6 +100,8 @@ const PROGRAMME_SETTINGS = new Set(
     'email-services/[id]/test',
     'email-services/order',
     'master-splits',
+    // The add forms' lists: managers, groups, the tag names in use, languages and two settings
+    'affiliates/add-options',
     'partner-groups',
     'partner-settings',
     'payment-settings',

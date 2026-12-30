@@ -806,6 +806,24 @@ the number it will save) and an optional **commission plan** of their own from n
 who may manage plans; without one, the plan for their group, country or the programme applies).
 The binary card's *Under* field picks from the same partner list. No migration.
 
+**Phone codes, the add form's other details, and invitations:** phone fields start at UAE +971
+(example 50 123 4567). To start them elsewhere, Partners → *Invited* tab → *Phone numbers start
+with*. The add forms also take, all optional, the country of residence (it follows the phone code
+until you choose one), company, Telegram, group, manager, tags, the language of the invitation,
+and a plan of their own from today or a later day (type in the plan list to search it). While you
+type, the form says if the email is already in use (it cannot be used again) or if another partner
+has the same phone or company (a warning; check it is not the same person). The invitation link
+works for 72 hours unless you change it on the *Invited* tab (*How long an invitation link works*,
+1 to 168 hours; links already sent keep their time). The *Invited* tab lists everyone who has not
+chosen a password yet, with when the last link went and until when it works: press *Send again*
+(or select several and *Send invitations again*); the partner's own page has the same button while
+they have no password. Sending again ends the older links. To add many sub-affiliates at once, use
+Data → Imports → *Partners* with a `master` column (the master's code or email; a master can also
+be a row higher up in the same file), and optional `phone` and `company`; check the file first,
+then import; *Undo* removes them again. The first release with this runs migration
+`0059_invite_link_hours` (two programme settings with defaults), which the previous commit also
+runs with.
+
 **How to undo it**
 
 - **A release:** set `IMAGE_TAG` back to the previous commit and Redeploy. Migrations only go

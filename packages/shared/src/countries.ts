@@ -380,3 +380,65 @@ export function phoneFromParts(country: string | null | undefined, number: strin
   }
   return /^\+[1-9]\d{6,14}$/.test(full) ? full : null;
 }
+
+/** Which country a shared calling code means when nothing else says (+1 → the US, +44 → the UK) */
+const MAIN_FOR_CODE: Record<string, string> = {
+  '1': 'US',
+  '7': 'RU',
+  '39': 'IT',
+  '44': 'GB',
+  '47': 'NO',
+  '61': 'AU',
+  '64': 'NZ',
+  '212': 'MA',
+  '262': 'RE',
+  '358': 'FI',
+  '590': 'GP',
+  '599': 'CW',
+  '672': 'NF',
+};
+
+/**
+ * A stored number split back into the picker's two parts: the country (the longest calling code
+ * that matches; for a shared code the hint country if it has that code, else the main one) and
+ * the rest of the digits. A number that matches no code keeps the hint and its own text.
+ */
+export function splitPhone(
+  phone: string | null | undefined,
+  hint?: string | null,
+): { country: string | null; number: string } {
+  const raw = (phone ?? '').trim();
+  const digits = raw.replace(/[^\d]/g, '');
+  if (!raw.startsWith('+') || !digits) return { country: hint ?? null, number: raw };
+  for (let len = 3; len >= 1; len--) {
+    const code = digits.slice(0, len);
+    const countries = PHONE_COUNTRY_CODES.filter((c) => CALLING[c] === code);
+    if (!countries.length) continue;
+    const h = hint?.toUpperCase();
+    const country = h && countries.includes(h) ? h : (MAIN_FOR_CODE[code] ?? (countries[0] as string));
+    const rest = digits.slice(len);
+    return { country, number: rest };
+  }
+  return { country: hint ?? null, number: raw };
+}
+
+/** A made-up number in the way people write it at home, to show in an empty phone field */
+const EXAMPLES: Record<string, string> = {
+  AE: '50 123 4567',
+  SA: '50 123 4567',
+  GB: '7400 123456',
+  IN: '98765 43210',
+  US: '201 555 0123',
+  CA: '506 234 5678',
+  ES: '612 34 56 78',
+  MX: '55 1234 5678',
+  NG: '802 123 4567',
+  PK: '301 2345678',
+  DE: '1512 3456789',
+  FR: '6 12 34 56 78',
+};
+export const phoneExample = (country: string | null | undefined): string =>
+  (country && EXAMPLES[country.toUpperCase()]) || '';
+
+/** The phone picker's country when staff have not chosen another (Funded Beyond is in Dubai) */
+export const DEFAULT_PHONE_COUNTRY = 'AE';

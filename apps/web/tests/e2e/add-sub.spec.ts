@@ -2,8 +2,9 @@
  * Staff add sub-affiliates under a master in the browser: from the Partners page (Add
  * sub-affiliate, master chosen by searching the picker) and from a partner's Sub-affiliates tab
  * (Add a sub, that partner already chosen). The master sees both subs in their portal and the
- * notice in their bell. Add partner with a phone (country code picked from the list) and a plan of
- * their own.
+ * notice in their bell. Add partner with a phone (UAE +971 first, another code picked from the
+ * list), the country taken from it, a duplicate warning, and a plan of their own from a later day
+ * picked by searching. The Invited tab: the link, and sending it again.
  */
 import { randomBytes } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
@@ -35,7 +36,9 @@ async function signInAsStaff(page: Page) {
 
 test.afterAll(async () => {
   const subs = await prisma.user.findMany({
-    where: { name: { in: [`Pia Picked ${run}`, `Tab Added ${run}`, `Phil Phone ${run}`] } },
+    where: {
+      name: { in: [`Pia Picked ${run}`, `Tab Added ${run}`, `Phil Phone ${run}`, `Ivy Invited ${run}`] },
+    },
     select: { id: true },
   });
   for (const u of subs) trackUser(u.id);
@@ -117,6 +120,12 @@ test('staff add a partner with a phone number and a commission plan of their own
   const plan = await prisma.commissionPlan.create({
     data: { name: `E2E add form ${run}`, type: 'CPA', cpaCents: 100 },
   });
+  // Another partner already has this company name: the form warns but lets it through
+  const other = await createTestUser({ role: 'AFFILIATE', status: 'ACTIVE', prefix: 'e2e-dupe-co' });
+  await prisma.affiliate.update({
+    where: { id: other.affiliate!.id },
+    data: { companyName: `Dupe Co ${run}` },
+  });
   await signInAsStaff(page);
   await page.goto(`${BASE_URL}/admin/partners`);
   await page.getByRole('button', { name: 'Add partner' }).click();
@@ -125,6 +134,9 @@ test('staff add a partner with a phone number and a commission plan of their own
   await dialog.getByLabel('Name').fill(`Phil Phone ${run}`);
   await dialog.getByLabel('Email').fill(email);
 
+  // UAE first, with a Dubai mobile as the example
+  await expect(dialog.getByRole('combobox', { name: 'Country code' })).toContainText('AE +971');
+  await expect(dialog.getByLabel(/^Phone/)).toHaveAttribute('placeholder', '50 123 4567');
   // The country code from the list (searched by its code), then the number as dialled at home
   await dialog.getByRole('combobox', { name: 'Country code' }).click();
   await page.getByPlaceholder('Search a country or code').fill('+44');
@@ -136,12 +148,21 @@ test('staff add a partner with a phone number and a commission plan of their own
   await expect(dialog.getByRole('button', { name: 'Add partner' })).toBeDisabled();
   await phone.fill('07946 000000');
   await expect(dialog.getByText('Saved as +447946000000')).toBeVisible();
+  // The country of residence follows the phone code until staff choose one
+  await expect(dialog.getByLabel(/^Country of residence/)).toContainText('United Kingdom');
 
-  // A plan of their own (optional; the programme's usual plan is the default)
+  await dialog.getByLabel(/^Company/).fill(`dupe co ${run}`);
+  await expect(dialog.getByText(/^Also on/)).toBeVisible();
+
+  // A plan of their own (optional; the programme's usual plan is the default), found by searching
   const planField = dialog.getByLabel(/^Commission plan/);
   await expect(planField).toContainText('The programme’s usual plan');
+  await expect(dialog.getByLabel('Plan starts')).toBeDisabled();
   await planField.click();
+  await page.getByPlaceholder('Search plans').fill(run);
   await page.getByRole('option', { name: plan.name }).click();
+  const later = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  await dialog.getByLabel('Plan starts').fill(later);
   await dialog.getByRole('button', { name: 'Add partner' }).click();
   const status = dialog.getByRole('status');
   await expect(status).toContainText(
@@ -155,8 +176,48 @@ test('staff add a partner with a phone number and a commission plan of their own
     include: { planAssignments: true },
   });
   trackUser(made.userId);
-  expect(made.phone).toBe('+447946000000');
+  expect(made).toMatchObject({ phone: '+447946000000', country: 'GB', companyName: `dupe co ${run}` });
   expect(made.planAssignments.map((a) => a.planId)).toEqual([plan.id]);
+  expect(made.planAssignments[0].effectiveFrom.toISOString()).toBe(`${later}T00:00:00.000Z`);
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(dialog).toBeHidden();
+});
+
+test('the Invited tab lists partners without a password, with their link, and sends it again', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await signInAsStaff(page);
+  const email = uniqueEmail('e2e-invited');
+  const made = await post(page, '/api/admin/affiliates', { name: `Ivy Invited ${run}`, email });
+  expect(made.status()).toBe(201);
+  const { userId } = (await made.json()).affiliate;
+  trackUser(userId);
+  const first = await prisma.verification.findFirstOrThrow({
+    where: { value: userId, identifier: { startsWith: 'reset-password:' } },
+  });
+
+  await page.goto(`${BASE_URL}/admin/partners`);
+  await page.getByRole('tab', { name: /^Invited/ }).click();
+  await expect(page).toHaveURL(/tab=invited/);
+  await expect(page.getByText('How long an invitation link works')).toBeVisible();
+  await page.getByPlaceholder('Name, email, company or code').fill(email);
+  const row = page.getByRole('row').filter({ hasText: `Ivy Invited ${run}` });
+  await expect(row).toContainText('Works until');
+  await row.getByRole('button', { name: `Send the invitation to Ivy Invited ${run} again` }).click();
+  await expect(page.getByText('Invitation sent again')).toBeVisible();
+  // A new link, and the old one no longer works
+  await expect.poll(() => prisma.verification.count({ where: { id: first.id } })).toBe(0);
+  expect(
+    await prisma.verification.count({
+      where: { value: userId, identifier: { startsWith: 'reset-password:' } },
+    }),
+  ).toBe(1);
+
+  // The partner's own page says so too
+  await row
+    .getByRole('link', { name: `Ivy Invited ${run}` })
+    .first()
+    .click();
+  await expect(page.getByTestId('invitation-banner')).toContainText('Invited, no password yet');
 });

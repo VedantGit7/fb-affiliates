@@ -194,6 +194,11 @@ const csv = (v: unknown) =>
         .filter(Boolean)
     : undefined;
 
+/** Users who have not chosen a password yet: partners staff invited (sign-ups always set one) */
+export const NO_PASSWORD_YET = {
+  accounts: { none: { providerId: 'credential', password: { not: null } } },
+} satisfies Prisma.UserWhereInput;
+
 export const partnersQuery = z.object({
   q: z.string().trim().max(100).optional(),
   status: z.preprocess(csv, z.array(z.enum([...PARTNER_STATUSES, 'INACTIVE'])).optional()),
@@ -211,6 +216,8 @@ export const partnersQuery = z.object({
   country: countryCode.optional(),
   joinedFrom: z.coerce.date().optional(),
   joinedTo: z.coerce.date().optional(),
+  /** "1": only partners who have not chosen a password yet (invited by staff, not signed in) */
+  invited: z.enum(['1']).optional(),
   sort: z.enum(SORTS).default('createdAt'),
   dir: z.enum(['asc', 'desc']).default('desc'),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
@@ -241,6 +248,7 @@ export function partnersWhere(q: PartnersQuery, brandId?: string): Prisma.Affili
   if (q.risk?.length) and.push({ riskLevel: { in: q.risk } });
   if (q.compliance?.length) and.push({ complianceState: { in: q.compliance } });
   if (q.country) and.push({ country: q.country });
+  if (q.invited) and.push({ user: NO_PASSWORD_YET });
   if (q.joinedFrom || q.joinedTo)
     and.push({
       createdAt: {
@@ -268,7 +276,7 @@ const ROW_SELECT = {
   complianceState: true,
   compliancePaymentsHeld: true,
   status: true,
-  user: { select: { name: true, email: true, lastLogin: true } },
+  user: { select: { id: true, name: true, email: true, lastLogin: true } },
   partnerGroup: { select: { id: true, name: true } },
   manager: { select: { id: true, name: true } },
 } satisfies Prisma.AffiliateSelect;
@@ -278,6 +286,7 @@ export type PartnerRow = ReturnType<typeof rowView>;
 function rowView(a: Prisma.AffiliateGetPayload<{ select: typeof ROW_SELECT }>, stats?: PartnerStats) {
   return {
     id: a.id,
+    userId: a.user.id,
     name: a.user.name,
     email: a.user.email,
     status: a.status,
@@ -356,14 +365,21 @@ export async function listPartners(
   return { total, rows: rows.map((r) => rowView(r, stats.get(r.id))) };
 }
 
-/** Counts for the grid's status tabs and the approval queue, ignoring the status filter. */
+/**
+ * Counts for the grid's status tabs and the approval queue, ignoring the status filter; INVITED:
+ * partners who have not chosen a password yet (any status).
+ */
 export async function statusCounts(db: Db, q: PartnersQuery) {
-  const base = partnersWhere({ ...q, status: undefined });
+  const base = partnersWhere({ ...q, status: undefined, invited: undefined });
   const statuses = [...PARTNER_STATUSES, 'INACTIVE'] as const;
-  const counts = await Promise.all(
-    statuses.map((status) => db.affiliate.count({ where: { AND: [base, { status }] } })),
-  );
-  return Object.fromEntries(statuses.map((s, i) => [s, counts[i]])) as Record<StoredStatus, number>;
+  const [invited, ...counts] = await Promise.all([
+    db.affiliate.count({ where: { AND: [base, { user: NO_PASSWORD_YET }] } }),
+    ...statuses.map((status) => db.affiliate.count({ where: { AND: [base, { status }] } })),
+  ]);
+  return {
+    ...(Object.fromEntries(statuses.map((s, i) => [s, counts[i]])) as Record<StoredStatus, number>),
+    INVITED: invited,
+  };
 }
 
 // ─── Saved views ─────────────────────────────────────────────────────

@@ -280,16 +280,18 @@ export const TEMPLATES: readonly TemplateDef[] = [
   def({
     key: 'partner_invite',
     label: 'Partner invitation',
-    description: 'Sent when staff add a partner by hand, so the partner chooses their own password.',
+    description:
+      'Sent when staff add a partner by hand (or send the invitation again), so the partner chooses their own password. {hours}: how long the link works, set on the Partners page.',
     audience: 'partner',
     category: 'security',
-    sample: { url: 'https://partners.example/reset-password?token=sample&invite=partner' },
+    sample: { url: 'https://partners.example/reset-password?token=sample&invite=partner', hours: 72 },
     render: (d, { tr }) => ({
       subject: tr('Your Funded Beyond partner account is ready'),
       heading: tr('Welcome to Funded Beyond Partners'),
       paragraphs: [
         tr(
-          'Our team has opened a partner account for you. Use the button below to choose your password; the link expires in 1 hour.',
+          'Our team has opened a partner account for you. Use the button below to choose your password; the link works for {hours, plural, one {# hour} other {# hours}}.',
+          { hours: Math.max(1, Math.trunc(Number(d.hours)) || 1) },
         ),
         tr('If it has expired, use “Forgot password” on the sign-in page to get a new one.'),
       ],

@@ -1710,5 +1710,11 @@
   "Save the share of {name}": "Guardar el porcentaje de {name}",
   "{percent}% to you": "{percent}% para ti",
   "No share": "Sin porcentaje",
-  "capped at {max}%": "limitado al {max}%"
+  "capped at {max}%": "limitado al {max}%",
+  "Country code": "Prefijo del país",
+  "Search a country or code": "Busca un país o un prefijo",
+  "Search country codes": "Buscar prefijos de país",
+  "Saved as {phone}": "Se guardará como {phone}",
+  "Choose the country code and enter the number (7 to 15 digits with the code).": "Elige el prefijo del país y escribe el número (de 7 a 15 dígitos con el prefijo).",
+  "Choose the country code, then the number as it is dialled in that country.": "Elige el prefijo del país y luego el número tal como se marca en ese país."
 }

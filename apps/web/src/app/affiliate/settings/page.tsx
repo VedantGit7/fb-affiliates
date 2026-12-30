@@ -6,6 +6,7 @@
  * sign-in name and is changed by the team, so it cannot be changed unchecked here.
  */
 import { msg } from '@fb/i18n';
+import { splitPhone } from '@fb/shared/countries';
 import { Download, KeyRound, ShieldCheck, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -14,6 +15,7 @@ import { AppsNotice } from '@/components/apps/apps-notice';
 import { CountrySelect, countryLabel } from '@/components/country-select';
 import { useT } from '@/components/i18n';
 import { NotificationSettings } from '@/components/notification-settings';
+import { PhoneField, PhoneHint, phoneState } from '@/components/phone-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,6 +32,7 @@ interface Account {
   companyName: string | null;
   country: string | null;
   phone: string | null;
+  phoneCountry: string;
   telegram: string | null;
   website: string | null;
   address: string | null;
@@ -42,7 +45,7 @@ interface Account {
 const FIELDS: { key: keyof Account; label: string; placeholder?: string; help?: string }[] = [
   { key: 'name', label: msg('Name') },
   { key: 'companyName', label: msg('Company (if you work as a company)') },
-  { key: 'phone', label: msg('Phone'), placeholder: '+44 20 7946 0000' },
+  { key: 'phone', label: msg('Phone') },
   { key: 'telegram', label: msg('Telegram'), placeholder: '@name' },
   { key: 'website', label: msg('Website or channel'), placeholder: 'https://' },
   { key: 'address', label: msg('Address'), help: msg('Shown on your invoices') },
@@ -54,6 +57,9 @@ export default function PartnerSettingsPage() {
   const [account, setAccount] = useState<Account | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [country, setCountry] = useState<string | null>(null);
+  const [phoneCountry, setPhoneCountry] = useState<string | null>(null);
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const phone = phoneState(phoneCountry, phoneNumber);
   const [notifications, setNotifications] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState<'details' | 'notifications' | null>(null);
 
@@ -64,6 +70,9 @@ export default function PartnerSettingsPage() {
     setAccount(body);
     setForm(Object.fromEntries(FIELDS.map((f) => [f.key, (body[f.key] as string | null) ?? ''])));
     setCountry(body.country ?? null);
+    const parts = splitPhone(body.phone, body.phoneCountry);
+    setPhoneCountry(parts.country ?? body.phoneCountry);
+    setPhoneNumber(parts.number);
     setNotifications(body.notifications);
   }
   useEffect(() => {
@@ -78,7 +87,7 @@ export default function PartnerSettingsPage() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(
           part === 'details'
-            ? { ...form, ...(!account?.country && country && { country }) }
+            ? { ...form, phone: phone.phone ?? '', ...(!account?.country && country && { country }) }
             : { notifications },
         ),
       });
@@ -155,19 +164,34 @@ export default function PartnerSettingsPage() {
               )}
             </div>
             {FIELDS.map((f) => (
-              <div key={f.key} className="grid gap-1.5">
+              <div key={f.key} className={`grid gap-1.5 ${f.key === 'phone' ? 'sm:col-span-2' : ''}`}>
                 <Label htmlFor={`s-${f.key}`}>{tr(f.label)}</Label>
-                <Input
-                  id={`s-${f.key}`}
-                  value={form[f.key] ?? ''}
-                  placeholder={tr(f.placeholder)}
-                  onChange={(e) => setForm((x) => ({ ...x, [f.key]: e.target.value }))}
-                />
+                {f.key === 'phone' ? (
+                  <>
+                    <PhoneField
+                      id="s-phone"
+                      country={phoneCountry}
+                      onCountryChange={setPhoneCountry}
+                      number={phoneNumber}
+                      onNumberChange={setPhoneNumber}
+                      invalid={phone.bad}
+                      aria-describedby="s-phone-hint"
+                    />
+                    <PhoneHint id="s-phone-hint" country={phoneCountry} number={phoneNumber} />
+                  </>
+                ) : (
+                  <Input
+                    id={`s-${f.key}`}
+                    value={form[f.key] ?? ''}
+                    placeholder={tr(f.placeholder)}
+                    onChange={(e) => setForm((x) => ({ ...x, [f.key]: e.target.value }))}
+                  />
+                )}
                 {f.help && <span className="text-xs text-muted-foreground">{tr(f.help)}</span>}
               </div>
             ))}
           </div>
-          <Button onClick={() => save('details')} disabled={saving !== null}>
+          <Button onClick={() => save('details')} disabled={saving !== null || phone.bad}>
             {saving === 'details' ? tr('Saving…') : tr('Save details')}
           </Button>
         </CardContent>

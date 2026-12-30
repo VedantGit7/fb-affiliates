@@ -14,7 +14,7 @@
   "If you did not ask for this, ignore this email: your password stays as it is.": "Si no lo has pedido, ignora este correo: tu contraseña sigue igual.",
   "Your Funded Beyond partner account is ready": "Tu cuenta de partner de Funded Beyond está lista",
   "Welcome to Funded Beyond Partners": "Te damos la bienvenida a Funded Beyond Partners",
-  "Our team has opened a partner account for you. Use the button below to choose your password; the link expires in 1 hour.": "Nuestro equipo te ha abierto una cuenta de partner. Usa el botón de abajo para elegir tu contraseña; el enlace caduca en 1 hora.",
+  "Our team has opened a partner account for you. Use the button below to choose your password; the link works for {hours, plural, one {# hour} other {# hours}}.": "Nuestro equipo te ha abierto una cuenta de partner. Usa el botón de abajo para elegir tu contraseña; el enlace funciona durante {hours, plural, one {# hora} other {# horas}}.",
   "If it has expired, use “Forgot password” on the sign-in page to get a new one.": "Si ha caducado, usa «¿Olvidaste tu contraseña?» en la página de inicio de sesión para recibir otro.",
   "Choose a password": "Elige una contraseña",
   "You're invited to {account} on Funded Beyond Partners": "Te han invitado a {account} en Funded Beyond Partners",

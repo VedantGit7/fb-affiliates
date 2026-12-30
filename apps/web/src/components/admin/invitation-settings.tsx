@@ -1,0 +1,119 @@
+'use client';
+
+/**
+ * The Invited tab's settings: how long the link in a partner invitation works (1–168 hours; a
+ * password-reset link keeps its hour) and the country code phone fields start with. Needs
+ * settings.manage to change; everyone who sees partners sees them.
+ */
+import { callingCode, countryNameIn } from '@fb/shared/countries';
+import { Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { PhoneCountryPicker } from '@/components/phone-field';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+
+export function InvitationSettings({ canManage }: { canManage: boolean }) {
+  const [hours, setHours] = useState<number | null>(null);
+  const [draft, setDraft] = useState('');
+  const [country, setCountry] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/admin/partner-settings')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => {
+        if (!b) return;
+        setHours(b.inviteHours);
+        setDraft(String(b.inviteHours));
+        setCountry(b.phoneCountry);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function put(body: Record<string, unknown>, done: string) {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/admin/partner-settings', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const b = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(b.error ?? 'Could not save');
+      setHours(b.inviteHours);
+      setDraft(String(b.inviteHours));
+      setCountry(b.phoneCountry);
+      toast.success(done);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (hours === null) return null;
+  const n = Number(draft);
+  const valid = Number.isInteger(n) && n >= 1 && n <= 168;
+  return (
+    <Card>
+      <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+        <div className="min-w-0 flex-[1_1_18rem]">
+          <div className="font-medium">How long an invitation link works</div>
+          <div className="text-muted-foreground">
+            The link in the email a partner gets when you add them (or send it again), 1 to 168 hours. Links
+            sent before keep the time they had. A password-reset link always works for 1 hour.
+          </div>
+        </div>
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valid && n !== hours) void put({ inviteHours: n }, 'Invitation links changed');
+          }}
+        >
+          <Input
+            type="number"
+            min={1}
+            max={168}
+            step={1}
+            className="w-24"
+            aria-label="Hours an invitation link works"
+            aria-invalid={!valid || undefined}
+            value={draft}
+            disabled={!canManage || busy}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <span className="text-muted-foreground">hours</span>
+          {canManage && (
+            <Button type="submit" size="sm" disabled={busy || !valid || n === hours}>
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save
+            </Button>
+          )}
+        </form>
+      </CardContent>
+      <CardContent className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-sm">
+        <div className="min-w-0 flex-[1_1_18rem]">
+          <div className="font-medium">Phone numbers start with</div>
+          <div className="text-muted-foreground">
+            The country code the phone fields show first when you add a partner
+            {country && callingCode(country)
+              ? ` (now ${countryNameIn(country)}, +${callingCode(country)})`
+              : ''}
+            . Partners see it on their settings page too, until they choose their own.
+          </div>
+        </div>
+        <PhoneCountryPicker
+          country={country}
+          label="Country code phone numbers start with"
+          disabled={!canManage || busy}
+          onChange={(c) => {
+            if (c !== country) void put({ phoneCountry: c }, 'Phone code changed');
+          }}
+        />
+      </CardContent>
+    </Card>
+  );
+}

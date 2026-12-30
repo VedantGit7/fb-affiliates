@@ -7,6 +7,7 @@
  * Payments are made in Admin → Payouts (payment cycles).
  */
 import type { ComplianceStateKey } from '@fb/shared/compliance';
+import { splitPhone } from '@fb/shared/countries';
 import {
   PARTNER_STATUS_LABELS,
   type PartnerStatus,
@@ -21,6 +22,7 @@ import { toast } from 'sonner';
 import { AccessCard } from '@/components/admin/access-card';
 import { ApiTab } from '@/components/admin/api-tab';
 import { ComplianceTab } from '@/components/admin/compliance-tab';
+import { InvitationBanner } from '@/components/admin/invitation-banner';
 import { NotesTab } from '@/components/admin/notes-tab';
 import { PartnerCompetitionsCard } from '@/components/admin/partner-competitions-card';
 import { PartnerLoyaltyCard } from '@/components/admin/partner-loyalty-card';
@@ -35,6 +37,7 @@ import { SubAffiliatesTab } from '@/components/admin/sub-affiliates-tab';
 import { ComplianceBadge } from '@/components/compliance-badge';
 import { CountrySelect } from '@/components/country-select';
 import { AnalyticsButton, partnerAnalytics } from '@/components/link-tools';
+import { PhoneField, PhoneHint, phoneState } from '@/components/phone-field';
 import { RiskBadge, type RiskLevelKey } from '@/components/risk-badge';
 import { SmartLinksCard } from '@/components/smart-links';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -125,6 +128,7 @@ interface Detail {
     managers: Person[];
     groups: { id: string; name: string; paymentFrequency: string | null }[];
     units: { id: string; name: string; depth: number }[];
+    phoneCountry: string;
   };
   postbacks: { shareAmounts: boolean; active: number; paused: number };
 }
@@ -433,6 +437,7 @@ function PartnerDetail() {
           <span className="font-medium">{PARTNER_STATUS_LABELS[partner.status]}:</span> {partner.statusReason}
         </p>
       )}
+      <InvitationBanner affiliateId={partner.id} canSend={can('affiliates.manage')} />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="h-auto flex-wrap justify-start">
@@ -644,8 +649,9 @@ function SummaryTab({ detail }: { detail: Detail }) {
 const FIELDS: { key: keyof Detail['partner']; label: string; placeholder?: string }[] = [
   { key: 'name', label: 'Name' },
   { key: 'companyName', label: 'Company' },
+  // The phone takes a whole row (country code and number side by side)
+  { key: 'phone', label: 'Phone' },
   { key: 'country', label: 'Country of residence' },
-  { key: 'phone', label: 'Phone', placeholder: '+44 20 7946 0000' },
   { key: 'telegram', label: 'Telegram', placeholder: '@name' },
   { key: 'website', label: 'Website', placeholder: 'https://' },
   { key: 'address', label: 'Address' },
@@ -672,7 +678,17 @@ function DetailsTab({
   });
   const [form, setForm] = useState<Record<string, string>>(initial);
   const [saving, setSaving] = useState(false);
-  useEffect(() => setForm(initial()), [detail]);
+  // The phone in two parts: the country code (from the number, else their country or the programme's) and the rest
+  const phoneParts = () => splitPhone(p.phone, p.country ?? detail.options.phoneCountry);
+  const [phoneCountry, setPhoneCountry] = useState<string | null>(() => phoneParts().country);
+  const [phoneNumber, setPhoneNumber] = useState(() => phoneParts().number);
+  useEffect(() => {
+    setForm(initial());
+    const parts = phoneParts();
+    setPhoneCountry(parts.country ?? detail.options.phoneCountry);
+    setPhoneNumber(parts.number);
+  }, [detail]);
+  const phone = phoneState(phoneCountry, phoneNumber);
   const set = (k: string) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -684,6 +700,7 @@ function DetailsTab({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           ...Object.fromEntries(FIELDS.map((f) => [f.key, form[f.key]])),
+          phone: phone.phone ?? '',
           paymentFrequency: form.paymentFrequency,
           tags: form.tags
             .split(',')
@@ -718,7 +735,10 @@ function DetailsTab({
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             {FIELDS.map((f) => (
-              <div key={f.key} className="grid min-w-0 grid-cols-1 content-start gap-1.5">
+              <div
+                key={f.key}
+                className={`grid min-w-0 grid-cols-1 content-start gap-1.5 ${f.key === 'phone' ? 'sm:col-span-2' : ''}`}
+              >
                 <Label htmlFor={`f-${f.key}`}>{f.label}</Label>
                 {f.key === 'country' ? (
                   <>
@@ -733,6 +753,20 @@ function DetailsTab({
                     <span id="f-country-help" className="text-xs text-muted-foreground">
                       Picks the compliance profile; partners cannot change it themselves.
                     </span>
+                  </>
+                ) : f.key === 'phone' ? (
+                  <>
+                    <PhoneField
+                      id="f-phone"
+                      country={phoneCountry}
+                      onCountryChange={setPhoneCountry}
+                      number={phoneNumber}
+                      onNumberChange={setPhoneNumber}
+                      invalid={phone.bad}
+                      disabled={!canEdit}
+                      aria-describedby="f-phone-hint"
+                    />
+                    <PhoneHint id="f-phone-hint" country={phoneCountry} number={phoneNumber} />
                   </>
                 ) : (
                   <Input
@@ -830,10 +864,19 @@ function DetailsTab({
           </p>
           {canEdit && (
             <div className="flex gap-2">
-              <Button onClick={save} disabled={saving}>
+              <Button onClick={save} disabled={saving || phone.bad}>
                 {saving ? 'Saving…' : 'Save'}
               </Button>
-              <Button variant="outline" onClick={() => setForm(initial())} disabled={saving}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setForm(initial());
+                  const parts = phoneParts();
+                  setPhoneCountry(parts.country ?? detail.options.phoneCountry);
+                  setPhoneNumber(parts.number);
+                }}
+                disabled={saving}
+              >
                 Undo changes
               </Button>
             </div>

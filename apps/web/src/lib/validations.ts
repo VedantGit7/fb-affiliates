@@ -8,6 +8,20 @@ export const affiliateCreateSchema = z.object({
   masterId: z.string().trim().min(1).max(40).optional(),
   /** In international form (+ and the country code); checked with normalisePhone */
   phone: z.string().trim().max(32).optional(),
-  /** A commission plan of their own, from now (needs plans.manage) */
+  /** A commission plan of their own (needs plans.manage), from today or from `planFrom` */
   planId: z.string().trim().min(1).max(40).optional(),
+  /** The day the plan starts (YYYY-MM-DD, UTC), today or later */
+  planFrom: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the day the plan starts')
+    .optional(),
+  /** Where they live (picks the compliance profile and country plans); checked by the route */
+  country: z.string().trim().max(60).optional(),
+  companyName: z.string().trim().max(200).optional(),
+  telegram: z.string().trim().max(64).optional(),
+  groupId: z.string().trim().min(1).max(40).optional(),
+  managerId: z.string().trim().min(1).max(40).optional(),
+  tags: z.array(z.string().max(64)).max(50).optional(),
+  /** The language of the invitation and their portal (one switched on for the programme) */
+  locale: z.string().trim().max(8).optional(),
 });

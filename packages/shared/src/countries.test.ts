@@ -9,9 +9,11 @@ import {
   normaliseCountry,
   PHONE_COUNTRY_CODES,
   parseCountryList,
+  phoneExample,
   phoneFromParts,
   searchCountries,
   searchPhoneCountries,
+  splitPhone,
 } from './countries';
 
 const top = (q: string) => searchCountries(q)[0]?.code;
@@ -142,5 +144,28 @@ describe('phone calling codes', () => {
     expect(phoneFromParts(null, '7946000000')).toBeNull();
     expect(phoneFromParts('IN', '123')).toBeNull();
     expect(phoneFromParts('IN', '')).toBeNull();
+  });
+
+  it('splits a stored number back into the country and the rest', () => {
+    expect(splitPhone('+971501234567')).toEqual({ country: 'AE', number: '501234567' });
+    expect(splitPhone('+447946000000')).toEqual({ country: 'GB', number: '7946000000' });
+    // A shared code: the hint wins when it has that code, else the main country
+    expect(splitPhone('+447946000000', 'JE')).toEqual({ country: 'JE', number: '7946000000' });
+    expect(splitPhone('+12015550123', 'ca')).toEqual({ country: 'CA', number: '2015550123' });
+    expect(splitPhone('+12015550123', 'IN')).toEqual({ country: 'US', number: '2015550123' });
+    expect(splitPhone('+390612345678')).toEqual({ country: 'IT', number: '0612345678' });
+    // Splitting and joining again gives the same number
+    for (const p of ['+971501234567', '+919876543210', '+390612345678', '+3726123456']) {
+      const s = splitPhone(p);
+      expect(phoneFromParts(s.country, s.number)).toBe(p);
+    }
+    expect(splitPhone('', 'AE')).toEqual({ country: 'AE', number: '' });
+    expect(splitPhone('call me', 'AE')).toEqual({ country: 'AE', number: 'call me' });
+  });
+
+  it('shows a made-up example in the way people write it at home', () => {
+    expect(phoneExample('ae')).toBe('50 123 4567');
+    expect(phoneFromParts('AE', phoneExample('AE'))).toBe('+971501234567');
+    expect(phoneExample('ZZ')).toBe('');
   });
 });

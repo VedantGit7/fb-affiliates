@@ -1,18 +1,21 @@
 import type { Prisma } from '@fb/db';
-import { autoPlaceBinary, setMaster, TreeError } from '@fb/engine';
+import { autoPlaceBinary, refreshCompliance, setMaster, TreeError } from '@fb/engine';
 import { STATE_LABEL } from '@fb/shared/compliance';
-import { normalisePhone, PARTNER_STATUS_LABELS } from '@fb/shared/partners';
+import { normaliseCountry } from '@fb/shared/countries';
+import { normalisePhone, normaliseTelegram, PARTNER_STATUS_LABELS } from '@fb/shared/partners';
 import { logger } from '@fb/telemetry/log';
 import { type NextRequest, NextResponse } from 'next/server';
 import { inScope, visibleAffiliateIds } from '@/lib/access';
 import { logAuditAction } from '@/lib/audit';
-import { auth, PARTNER_INVITE_REDIRECT } from '@/lib/auth';
 import { subtree, unitDepths } from '@/lib/brand-admin';
 import { brandNow } from '@/lib/brand-context';
 import { toCsv } from '@/lib/csv';
 import { currentBrandId } from '@/lib/current-brand';
+import { offeredLanguages } from '@/lib/languages';
 import { notifySubAddedByStaff } from '@/lib/notify';
+import { invitationLinks, sendPartnerInvitation } from '@/lib/partner-invitation';
 import {
+  cleanTags,
   listPartners,
   managerCandidates,
   type PartnersQuery,
@@ -130,8 +133,13 @@ export async function GET(request: NextRequest) {
     prisma.$queryRaw<{ tag: string; n: bigint }[]>`
       SELECT tag, COUNT(*) AS n FROM affiliates, unnest(tags) AS tag WHERE brand_id = ${brandNow()} GROUP BY tag ORDER BY tag`,
   ]);
+  // The Invited tab shows when each was invited and until when their link works
+  const links = q.invited ? await invitationLinks(list.rows.map((r) => r.userId)) : null;
   return NextResponse.json({
     ...list,
+    ...(links && {
+      invitations: Object.fromEntries(list.rows.map((r) => [r.id, links.get(r.userId) ?? null])),
+    }),
     page: q.page,
     pageSize: q.pageSize,
     counts,
@@ -148,7 +156,9 @@ export async function GET(request: NextRequest) {
  * "temporary password shown once"). With `masterId` they are added as a sub-affiliate under that
  * partner in the same step, as if they had joined through the master's sub link (placed in the
  * binary tree too when the programme does that), and the master gets a notice in their portal.
- * Optional: `phone` in international form, and `planId`, a plan of their own from now (plans.manage).
+ * Optional: `phone` in international form; `planId`, a plan of their own from today or `planFrom`
+ * (plans.manage); country, company, Telegram, group, manager and tags as on the Details tab; and
+ * `locale`, the language of the invitation and their portal.
  */
 export async function POST(request: NextRequest) {
   const denied = requirePermission(request, 'affiliates.manage');
@@ -160,6 +170,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Validation failed', details: parsed.error.issues }, { status: 400 });
   }
   const { name, masterId, planId } = parsed.data;
+  const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
   const email = parsed.data.email.toLowerCase().trim();
   const phone = parsed.data.phone ? normalisePhone(parsed.data.phone) : null;
   if (parsed.data.phone && !phone)
@@ -179,6 +190,39 @@ export async function POST(request: NextRequest) {
       })
     : null;
   if (planId && !plan) return NextResponse.json({ error: 'Choose an active plan' }, { status: 400 });
+  // The plan starts now, or at the start of a later day (UTC)
+  const today = new Date().toISOString().slice(0, 10);
+  const { planFrom } = parsed.data;
+  if (planFrom && (planFrom < today || Number.isNaN(Date.parse(`${planFrom}T00:00:00Z`))))
+    return bad('The plan can start today or on a later day');
+  const planStarts = planFrom && planFrom > today ? new Date(`${planFrom}T00:00:00Z`) : new Date();
+
+  // The other details, checked as the Details tab checks them
+  const country = parsed.data.country ? normaliseCountry(parsed.data.country) : null;
+  if (parsed.data.country && !country) return bad('Choose a country from the list');
+  const telegram = parsed.data.telegram ? normaliseTelegram(parsed.data.telegram) : null;
+  if (parsed.data.telegram && !telegram) return bad('Enter a Telegram username, e.g. @name');
+  const companyName = parsed.data.companyName || null;
+  let tags: string[] = [];
+  if (parsed.data.tags?.length) {
+    const t = cleanTags(parsed.data.tags);
+    if ('error' in t) return bad(t.error);
+    tags = t.tags;
+  }
+  const group = parsed.data.groupId
+    ? await prisma.partnerGroup.findUnique({
+        where: { id: parsed.data.groupId },
+        select: { id: true, name: true, paymentFrequency: true },
+      })
+    : null;
+  if (parsed.data.groupId && !group) return bad('Choose a group from the list');
+  const manager = parsed.data.managerId
+    ? ((await managerCandidates(prisma)).find((m) => m.id === parsed.data.managerId) ?? null)
+    : null;
+  if (parsed.data.managerId && !manager) return bad('Choose an active staff member who can see partners');
+  const locale = parsed.data.locale || null;
+  if (locale && locale !== 'en' && !(await offeredLanguages()).includes(locale as never))
+    return bad('Choose a language the portal is offered in');
   // A master the caller may see (their data scope), of this brand (the client is brand-scoped)
   const master = masterId
     ? await prisma.affiliate.findUnique({
@@ -210,10 +254,14 @@ export async function POST(request: NextRequest) {
     throw e;
   }
   const { affiliate, user } = created;
+  // The country picks the compliance profile (ONB-6), as when staff set it on the Details tab
+  if (country) await refreshCompliance(prisma, affiliate.id);
   async function addPartner(tx: Prisma.TransactionClient) {
     const user = known
       ? await tx.user.update({ where: { id: known.id }, data: { status: 'ACTIVE' } })
-      : await tx.user.create({ data: { email, name, role: 'AFFILIATE', status: 'ACTIVE' } });
+      : await tx.user.create({
+          data: { email, name, role: 'AFFILIATE', status: 'ACTIVE', ...(locale && { locale }) },
+        });
     const affiliate = await tx.affiliate.create({
       data: {
         userId: user.id,
@@ -223,15 +271,31 @@ export async function POST(request: NextRequest) {
         approvedAt: new Date(),
         statusReason: 'Added by staff',
         phone,
+        country,
+        companyName,
+        telegram,
+        tags,
+        managerId: manager?.id ?? null,
+        partnerGroupId: group?.id ?? null,
+        ...(group?.paymentFrequency && { paymentFrequency: group.paymentFrequency }),
       },
     });
+    if (manager)
+      await tx.affiliateManagerChange.create({
+        data: {
+          affiliateId: affiliate.id,
+          fromManagerId: null,
+          toManagerId: manager.id,
+          changedById: actor?.userId ?? null,
+        },
+      });
     // A new partner has no plan of their own yet, so nothing to end first (see createPlanAssignment)
     if (plan)
       await tx.planAssignment.create({
         data: {
           planId: plan.id,
           affiliateId: affiliate.id,
-          effectiveFrom: new Date(),
+          effectiveFrom: planStarts,
           createdById: actor?.userId ?? null,
         },
       });
@@ -256,7 +320,14 @@ export async function POST(request: NextRequest) {
     payload: {
       email,
       ...(phone && { phone }),
-      ...(plan && { plan: plan.id, planName: plan.name }),
+      ...(plan && { plan: plan.id, planName: plan.name, planFrom: planStarts.toISOString() }),
+      ...(country && { country }),
+      ...(companyName && { companyName }),
+      ...(telegram && { telegram }),
+      ...(tags.length && { tags }),
+      ...(group && { groupId: group.id }),
+      ...(manager && { managerId: manager.id }),
+      ...(locale && { locale }),
       ...(master && { master: master.id, masterCode: master.referralCode }),
     },
   });
@@ -273,11 +344,18 @@ export async function POST(request: NextRequest) {
       createdAt: affiliate.createdAt,
       master: master?.referralCode ?? null,
       phone,
-      plan,
+      plan: plan && { ...plan, from: planStarts },
+      country,
+      companyName,
+      telegram,
+      tags,
+      group: group && { id: group.id, name: group.name },
+      manager: manager && { id: manager.id, name: manager.name },
+      locale: user.locale,
     },
   };
   try {
-    await auth.api.requestPasswordReset({ body: { email, redirectTo: PARTNER_INVITE_REDIRECT } });
+    await sendPartnerInvitation({ id: user.id, email });
   } catch (error) {
     log.error('Partner invite email failed', error);
     return NextResponse.json(

@@ -28,6 +28,7 @@ import { twoFactor } from 'better-auth/plugins/two-factor';
 import { logAuditAction } from '@/lib/audit';
 import { clientIpOptions, clientIpWarning } from '@/lib/client-ip';
 import { impersonation } from '@/lib/impersonation-plugin';
+import { inviteLinkHours, stretchInviteLink } from '@/lib/invite-link';
 import { hashPassword, verifyPassword } from '@/lib/password';
 import { prisma } from '@/lib/prisma';
 import { sessionCookies } from '@/lib/session-cookies';
@@ -174,7 +175,7 @@ export const auth = betterAuth({
       hash: hashPassword,
       verify: ({ hash, password }) => verifyPassword(password, hash),
     },
-    sendResetPassword: async ({ user, url }) => {
+    sendResetPassword: async ({ user, url, token }) => {
       // The first-admin command (scripts/create-admin.ts --print-link) shows the link on the
       // operator's own terminal when no mail server is set up yet. The server never sets this.
       if (process.env.FB_CLI_PRINT_INVITE_LINK === '1')
@@ -183,6 +184,9 @@ Invitation link (valid 1 hour):
 ${url}
 `);
       const kind = passwordEmailKind(url);
+      // A partner invitation works as long as staff chose (lib/invite-link), not a reset link's hour
+      const hours = kind === 'partner_invite' ? await inviteLinkHours() : 1;
+      if (kind === 'partner_invite') await stretchInviteLink(token, hours);
       await sendEmailNow(prisma, {
         kind,
         to: user.email,
@@ -192,7 +196,9 @@ ${url}
             ? { url, account: await teamAccountName(user.id) }
             : kind === 'advertiser_invite'
               ? { url, advertiser: await advertiserName(user.id) }
-              : { url },
+              : kind === 'partner_invite'
+                ? { url, hours }
+                : { url },
       });
     },
   },

@@ -27,17 +27,18 @@
  * assignment is removed (and the one it ended reopened) unless a later one replaced it.
  */
 import type { ImportKind, Prisma } from '@fb/db';
-import { refreshCompliance } from '@fb/engine';
+import { autoPlaceBinary, refreshCompliance, setMaster, TreeError } from '@fb/engine';
 import { emailHash, ingestEvent, reassignTrader } from '@fb/ingest';
 import { type CanonicalEvent, EVENT_TYPES, type EventType } from '@fb/platforms';
 import { normaliseCountry } from '@fb/shared/countries';
-import { normaliseTags } from '@fb/shared/partners';
+import { normalisePhone, normaliseTags } from '@fb/shared/partners';
 import { addDays } from '@fb/shared/time-zone';
 import { isCampaignKey } from '@fb/shared/tracking';
 import { refreshDailyStats } from '@fb/stats';
 import { brandNow } from '@/lib/brand-context';
 import { csvRecords } from '@/lib/csv';
 import { landingError, linkSettings, newShortCode } from '@/lib/links';
+import { notifySubAddedByStaff } from '@/lib/notify';
 import { managerCandidates, setPartnerGroup, setPartnerManager } from '@/lib/partners';
 import { targetWhere } from '@/lib/plans';
 import { createPlanAssignment, findActivePlan } from '@/lib/plans-db';
@@ -84,12 +85,19 @@ export const IMPORT_KINDS: Record<ImportKind, { label: string; description: stri
   },
   PARTNERS: {
     label: 'Partners',
-    description: 'Partner accounts from another affiliate tool. Their old referral codes are kept.',
+    description:
+      'Partner accounts, from another affiliate tool or a list of sub-affiliates: old referral codes are kept, and with a master each joins under that partner (as Add sub-affiliate does).',
     columns: [
       { name: 'email', required: true, help: 'Login email' },
       { name: 'name', required: true, help: 'Name shown in the back office' },
       { name: 'referral_code', help: 'Their code in the old tool (a new one is made if empty)' },
       { name: 'country', help: 'Two-letter country code' },
+      {
+        name: 'master',
+        help: 'Referral code or email of the partner they join under (a partner already here, or one higher up in the file)',
+      },
+      { name: 'phone', help: 'With the country code, e.g. +971 50 123 4567' },
+      { name: 'company', help: 'Company name' },
     ],
   },
   TRADERS: {
@@ -479,26 +487,57 @@ const HANDLERS: Record<ImportKind, Handler> = {
       if (taken) fail(`referral code ${code} is taken`);
     }
     const country = r.country ? (normaliseCountry(r.country) ?? fail('country is not a country code')) : null;
+    const phone = r.phone
+      ? (normalisePhone(r.phone) ?? fail('phone: give the country code, e.g. +971 50 123 4567'))
+      : null;
+    const companyName = (r.company ?? '').trim() || null;
+    if (companyName && companyName.length > 200) fail('company is too long');
+    // The master: a partner here, or one made by a row higher up (in a check, it is not made yet)
+    const masterKey = (r.master ?? '').trim();
+    const planned = (k: string) => ctx.seen.has(`planned:${k.toLowerCase()}`);
+    if (masterKey && (masterKey.toLowerCase() === email || masterKey.toLowerCase() === code.toLowerCase()))
+      fail('a partner cannot be their own master');
+    const master = masterKey && !(ctx.dryRun && planned(masterKey)) ? await ctx.partner(masterKey) : null;
     if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) return 'skipped';
-    if (ctx.dryRun) return 'created';
-    const affiliate = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({ data: { email, name, role: 'AFFILIATE', status: 'ACTIVE' } });
-      return tx.affiliate.create({
-        data: {
-          brandId: ctx.brandId,
-          userId: user.id,
-          referralCode: code || generateReferralCode(name),
-          country,
-          payoutDetails: {},
-          status: 'ACTIVE',
-          approvedAt: ctx.now,
-          statusReason: 'Imported from another affiliate tool',
-        },
-        select: { id: true },
-      });
-    });
+    if (ctx.dryRun) {
+      ctx.seen.add(`planned:${email}`);
+      if (code) ctx.seen.add(`planned:${code.toLowerCase()}`);
+      return 'created';
+    }
+    const affiliate = await prisma
+      .$transaction(async (tx) => {
+        const user = await tx.user.create({ data: { email, name, role: 'AFFILIATE', status: 'ACTIVE' } });
+        const a = await tx.affiliate.create({
+          data: {
+            brandId: ctx.brandId,
+            userId: user.id,
+            referralCode: code || generateReferralCode(name),
+            country,
+            phone,
+            companyName,
+            payoutDetails: {},
+            status: 'ACTIVE',
+            approvedAt: ctx.now,
+            statusReason: master ? 'Imported as a sub-affiliate' : 'Imported from another affiliate tool',
+          },
+          select: { id: true },
+        });
+        if (master) {
+          await setMaster(tx, {
+            affiliateId: a.id,
+            masterId: master.id,
+            reason: 'Imported',
+            by: ctx.staffId,
+            via: 'STAFF',
+          });
+          await autoPlaceBinary(tx, a.id, master.id, ctx.now);
+        }
+        return a;
+      })
+      .catch((e) => (e instanceof TreeError ? fail(`master: ${e.message}`) : Promise.reject(e)));
     ctx.add('affiliates', affiliate.id);
     if (ctx.options.invite) ctx.invite.push(email);
+    if (master) await notifySubAddedByStaff(master.id, name);
     return 'created';
   },
 
@@ -877,7 +916,8 @@ export async function undoImport(
         .then(() => result.removed++)
         .catch(() => keep(id, 'campaign is linked to other records'));
   }
-  for (const id of c.affiliates ?? []) {
+  // Newest first: a sub made by the file goes before their master (the binary tree keeps a master)
+  for (const id of [...(c.affiliates ?? [])].reverse()) {
     const a = await prisma.affiliate.findUnique({
       where: { id },
       select: {
@@ -1035,7 +1075,15 @@ export function importTemplate(kind: ImportKind): string {
       '99.00',
       'USD',
     ],
-    PARTNERS: ['partner@example.com', 'Example Partner', 'OLDCODE1', 'GB'],
+    PARTNERS: [
+      'partner@example.com',
+      'Example Partner',
+      'OLDCODE1',
+      'AE',
+      '',
+      '+971501234567',
+      'Example Media',
+    ],
     TRADERS: ['trader-42', 'OLDCODE1', 'trader@example.com', 'GB', '2026-03-01'],
     LINKS: ['OLDCODE1', 'youtube', 'abc123', 'YouTube bio', '', 'video-1'],
     BALANCES: ['OLDCODE1', '250.00', 'Opening balance'],
