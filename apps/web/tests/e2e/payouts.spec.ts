@@ -113,6 +113,7 @@ test('a partner adds a wallet, staff approve and pay, the partner sees it paid',
   await expect(row).toContainText('$60.00');
   await expect(row).toContainText('In approval');
   await row.getByRole('button', { name: 'Approve' }).click();
+  await staffPage.getByRole('dialog').getByTestId('confirm-approve').click();
   await expect(row).toContainText('Approved');
 
   await staffPage.getByRole('tab', { name: /To send/ }).click();

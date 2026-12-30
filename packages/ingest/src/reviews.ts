@@ -23,7 +23,7 @@ import {
   refreshPartnerRisk,
 } from '@fb/engine';
 import type { Translate } from '@fb/i18n';
-import { createNotification, notifyStaff, queueEventEmails, translateFor } from '@fb/mail';
+import { createNotification, notifyStaff, queueEmail, queueEventEmails, translateFor } from '@fb/mail';
 import { queuePostbacks } from './postbacks';
 
 type Tx = Prisma.TransactionClient;
@@ -69,13 +69,31 @@ async function tellPartner(
     body: string;
     eventId: string;
     now: Date;
+    /** The email that goes too, when the partner keeps it on (6.69; their email choices) */
+    email: { kind: 'sale_in_review' | 'sale_rejected'; trader: string | null; type: string };
   },
 ) {
   const a = await tx.affiliate.findUnique({
     where: { id: affiliateId },
-    select: { userId: true, brandId: true },
+    select: { userId: true, brandId: true, status: true, user: { select: { email: true } } },
   });
   if (!a) return;
+  if (a.status === 'ACTIVE')
+    await queueEmail(tx, {
+      kind: input.email.kind,
+      to: a.user.email,
+      userId: a.userId,
+      affiliateId,
+      brandId: a.brandId,
+      data: {
+        trader: input.email.trader,
+        type: input.email.type,
+        reason: input.body,
+        at: input.now.toISOString(),
+      },
+      dedupeKey: `${input.email.kind}:${input.eventId}`,
+      now: input.now,
+    });
   const tr = await translateFor(tx, a.userId);
   await createNotification(tx, {
     userId: a.userId,
@@ -144,6 +162,7 @@ async function decideLocked(
       body: partnerNote,
       eventId: review.eventId,
       now,
+      email: { kind: 'sale_rejected', trader, type: ev.type },
     });
   }
   if (ev.affiliateId) await refreshPartnerRisk(tx, ev.affiliateId, { now });
@@ -258,6 +277,7 @@ async function settleOne(tx: Tx, reviewId: string, now: Date): Promise<QualitySe
       body: `${qualityPartnerText((failed[0] as (typeof failed)[number]).rule)} We are checking this customer before the sale counts.`,
       eventId: row.event_id,
       now,
+      email: { kind: 'sale_in_review', trader, type: ev.type },
     });
   }
   return { reviewId, eventId: row.event_id, outcome: 'review' };

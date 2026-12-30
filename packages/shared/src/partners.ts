@@ -112,6 +112,8 @@ export const PARTNER_NOTIFICATIONS = {
   new_trader: { label: 'A trader signs up through my link', default: false },
   new_commission: { label: 'I earn a commission', default: true },
   commission_reversed: { label: 'A commission is reversed (refund or chargeback)', default: true },
+  // A held or rejected sale, and why (6.69); the bell had it already
+  sale_reviews: { label: 'A sale of mine goes to review or is rejected, and why', default: true },
   loyalty: { label: 'My loyalty level changes or is at risk', default: true },
   competitions: { label: 'Competitions: new ones, changes and my prizes', default: true },
   program_news: { label: 'Program news and offers', default: true },

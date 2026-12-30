@@ -202,6 +202,12 @@ test('a split, requested payment goes through Risk and finance in two currencies
   row = fin.page.getByRole('row').filter({ hasText: 'Requested by partner' }).filter({ hasText: code });
   await expect(row).toContainText('€160.00');
   await row.getByRole('button', { name: 'Approve' }).click();
+  // Approving asks first (6.69), with the partner and the whole amount in the base currency
+  // (300 USDT and €160 at 0.8)
+  const ask = fin.page.getByRole('dialog');
+  await expect(ask).toContainText('Approve this payment?');
+  await expect(ask).toContainText(`(${code}): $500.00`);
+  await ask.getByTestId('confirm-approve').click();
   await expect(row).toContainText('Approved');
 
   await fin.page.getByRole('tab', { name: /To send/ }).click();

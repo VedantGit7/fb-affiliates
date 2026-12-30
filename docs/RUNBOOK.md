@@ -847,6 +847,19 @@ back). Partners get their own *Your first steps* on their dashboard, which they 
 back from their Settings page. Migration `0061_menu_and_first_steps` adds three columns with
 defaults, so the previous commit runs with it too.
 
+**My menu, daily summary, approvals and sign-up answers (6.69):** each staff member hides pages
+from their own menu under the account menu → *My menu* (*Show every page* undoes it). The daily
+summary is turned on per person on *Notifications* (the hour is in their brand's time zone); the
+worker job `staff_digests` sends it, and `STAFF_DIGESTS=off` stops it for everyone. *Payouts →
+Settings* has *Ask before approving* (on) and *Send on approval* (off): with it on, approving by
+someone who may send payments also sends through each method's provider, up to 20 at once; the rest
+wait for *Send through providers* as before. Partners get an email when a sale goes to review or is
+rejected (they can turn it off under email preferences). The partner import takes a `plan` column;
+the partners list has a *Sign-up answers* column and filter, and the export carries the answers.
+System health shows the version of every program; after a release each should show the new commit.
+Migrations `0062_my_menu` and `0063_staff_digest` only add columns, so the previous commit runs with
+them too.
+
 **How to undo it**
 
 - **A release:** set `IMAGE_TAG` back to the previous commit and Redeploy. Migrations only go

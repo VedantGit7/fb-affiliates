@@ -306,6 +306,76 @@ describe('sending through a provider', () => {
     ).toBe(1);
   });
 
+  it('sends on approval when switched on, for someone who may send (6.69)', async () => {
+    const before = await prisma.brand.findUniqueOrThrow({
+      where: { id: DEFAULT_BRAND_ID },
+      select: { approvalSettings: true },
+    });
+    // Made through the app, so its role cache knows it at once
+    const role = { key: `approver_${run}` };
+    const made = await admin.client.request('/api/admin/team/roles', {
+      json: {
+        key: role.key,
+        label: `Approver ${run}`,
+        permissions: ['account.self', 'payouts.view', 'payouts.approve'],
+        includes: [],
+        excludes: [],
+      },
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    try {
+      const settings = (approvalSettings: Record<string, unknown>) =>
+        admin.client.request('/api/admin/payment-settings', { method: 'PATCH', json: { approvalSettings } });
+      const stages = {
+        risk: { enabled: false, riskLevels: [] },
+        marketing: { enabled: false, riskLevels: [] },
+      };
+      expect((await settings({ ...stages, separateStaff: false, autoSend: true })).status).toBe(200);
+      // Left out next time: kept, with the confirmation still on by default
+      expect((await settings({ ...stages, separateStaff: false })).status).toBe(200);
+      const read = (await admin.client.request('/api/admin/payment-settings')).body.approvalSettings;
+      expect(read).toMatchObject({ autoSend: true, confirmApprove: true });
+      expect((await finance.client.request('/api/admin/payments?limit=1')).body).toMatchObject({
+        confirmApprove: true,
+        sendsOnApproval: true,
+      });
+
+      const p = await partner(`pa${run}`, {
+        methodKey: 'paypal',
+        details: { email: `pa.${run}@example.test` },
+      });
+      const paymentId = await approvedPayment(p.affiliate, false);
+      const ok = await finance.client.request(`/api/admin/payments/${paymentId}`, {
+        json: { action: 'approve' },
+      });
+      expect(ok.status).toBe(200);
+      expect(ok.body.sent).toMatchObject({ queued: 1, problems: [] });
+      expect((await partOf(paymentId)).transfer).toMatchObject({ providerLabel: 'PayPal' });
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: { objectId: paymentId, action: 'payment.sent_to_provider' },
+      });
+      expect(audit.payload).toMatchObject({ onApproval: true });
+
+      // Someone who may approve but not send: approving does not send
+      const approver = await signInStaff(role.key);
+      expect((await approver.client.request('/api/admin/payments?limit=1')).body.sendsOnApproval).toBe(false);
+      const q = await partner(`pb${run}`, {
+        methodKey: 'paypal',
+        details: { email: `pb.${run}@example.test` },
+      });
+      const second = await approvedPayment(q.affiliate, false);
+      const bulk = await approver.client.request('/api/admin/payments', { json: { ids: [second] } });
+      expect(bulk.body.results[0]).toEqual({ id: second, status: 'APPROVED' });
+      expect(await prisma.payoutTransfer.count({ where: { paymentId: second } })).toBe(0);
+    } finally {
+      await prisma.brand.update({
+        where: { id: DEFAULT_BRAND_ID },
+        data: { approvalSettings: (before.approvalSettings ?? {}) as object },
+      });
+      await prisma.staffRole.deleteMany({ where: { key: role.key } });
+    }
+  });
+
   it('a refused send moves no money and can be sent again; a bounce fails the part', async () => {
     const p = await partner(`pr${run}`, {
       methodKey: 'paypal',

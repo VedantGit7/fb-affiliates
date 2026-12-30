@@ -128,6 +128,18 @@ describe('heartbeats', () => {
       ]);
     });
   });
+
+  it('say which version each program runs (6.69)', async () => {
+    await undone(async (db) => {
+      await beat(db, 'api', { instance: `v-${run}`, startedAt: before(3), version: 'abc1234def' });
+      await beat(db, 'worker', { instance: `w-${run}`, startedAt: before(3), version: null, stopped: true });
+      const rows = await db.systemHeartbeat.findMany({
+        where: { key: { contains: run } },
+        orderBy: { key: 'asc' },
+      });
+      expect(rows.map((r) => r.info)).toEqual([{ version: 'abc1234def' }, { stopped: true }]);
+    });
+  });
 });
 
 describe('System health', () => {
@@ -151,6 +163,34 @@ describe('System health', () => {
       status: 'down',
       lastAt: null,
     });
+  });
+
+  it('shows the version each program runs, and says when its servers differ (6.69)', async () => {
+    const item = await healthWith((b) => [
+      ...b.map((x) => (x.key === 'service:api:one' ? { ...x, info: { version: 'abc1234' } } : x)),
+      row({
+        kind: 'SERVICE',
+        name: 'web',
+        key: 'service:web:two',
+        lastAt: before(1),
+        info: { version: 'new5678' },
+      }),
+    ]);
+    expect(item('service:api')).toMatchObject({ status: 'ok', version: 'abc1234' });
+    expect(item('service:tracker').version).toBeNull();
+    expect(item('service:web')).toMatchObject({ status: 'ok', version: 'new5678' });
+    const both = await healthWith((b) => [
+      ...b.map((x) => (x.key === 'service:web:one' ? { ...x, info: { version: 'old1234' } } : x)),
+      row({
+        kind: 'SERVICE',
+        name: 'web',
+        key: 'service:web:two',
+        lastAt: before(1),
+        info: { version: 'new5678' },
+      }),
+    ]);
+    expect(both('service:web').versions?.sort()).toEqual(['new5678', 'old1234']);
+    expect(both('service:web').summary).toMatch(/its servers run different versions$/);
   });
 
   it('does not call a restart a failure, or one lost server of two an outage', async () => {

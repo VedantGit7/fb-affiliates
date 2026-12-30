@@ -32,6 +32,7 @@ const config: WorkerConfig = {
   friends: env.FRIEND_REWARDS !== 'off',
   taskReminders: env.TASK_REMINDERS !== 'off',
   inviteReminders: env.INVITE_REMINDERS !== 'off',
+  staffDigests: env.STAFF_DIGESTS !== 'off',
   webhooks: env.WEBHOOKS !== 'off',
   pushes: env.WEB_PUSH !== 'off',
   broadcasts:

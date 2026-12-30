@@ -103,6 +103,8 @@ const PROGRAMME_SETTINGS = new Set(
     // The staff menu choices, and the owner's first steps (counts only, no partner's data)
     'menu',
     'setup-guide',
+    // The person's own daily summary choice (6.69)
+    'digest',
     // The add forms' lists: managers, groups, the tag names in use, languages and two settings
     'affiliates/add-options',
     'partner-groups',

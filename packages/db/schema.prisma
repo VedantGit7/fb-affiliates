@@ -31,6 +31,12 @@ model User {
   staffBrandIds          String[]                 @default([]) @map("staff_brand_ids")
   // Business units this staff member is limited to (ROL-4), in any brand; empty means all
   staffUnitIds           String[]                 @default([]) @map("staff_unit_ids")
+  // Pages this staff member hid from their own menu (6.69), on top of the programme's choice
+  hiddenMenuPages        String[]                 @default([]) @map("hidden_menu_pages")
+  // Staff daily summary email (6.69): the hour (0-23, in their brand's time zone) or null for none,
+  // and when the last one was handled (sent, or nothing waited that day)
+  digestHour             Int?                     @map("digest_hour") @db.SmallInt
+  digestSentAt           DateTime?                @map("digest_sent_at")
   status                 UserStatus               @default(PENDING)
   lastLogin              DateTime?                @map("last_login")
   createdAt              DateTime                 @default(now()) @map("created_at")

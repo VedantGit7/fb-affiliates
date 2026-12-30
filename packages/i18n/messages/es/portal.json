@@ -547,7 +547,7 @@
   "What {name} can use": "Lo que puede usar {name}",
   "Add a team member": "Añadir un miembro al equipo",
   "Changes apply at their next page load.": "Los cambios se aplican la próxima vez que cargue una página.",
-  "They get an email to choose their own password. The link expires in an hour.": "Recibe un correo para elegir su propia contraseña. El enlace caduca en una hora.",
+  "They get an email to choose their own password. The email says how long its link works.": "Recibe un correo para elegir su propia contraseña. El correo indica cuánto tiempo funciona su enlace.",
   "All campaigns": "Todas las campañas",
   "Only some campaigns": "Solo algunas campañas",
   "Limited to some campaigns, a member can use links, creatives and reports for those campaigns only.": "Si lo limitas a algunas campañas, el miembro solo puede usar los enlaces, las creatividades y los informes de esas campañas.",

@@ -207,3 +207,19 @@ export function isPushEndpoint(raw: string, env: Record<string, string | undefin
   if (extra.includes(u.host.toLowerCase())) return u.protocol === 'https:' || u.protocol === 'http:';
   return u.protocol === 'https:' && !u.port && PUSH_HOSTS.some((h) => h.test(u.hostname.toLowerCase()));
 }
+
+// ─── Staff daily summary (6.69) ────────────────────────────────────────
+
+/** The lines of the staff daily summary email, in order; each needs its permission */
+export const DIGEST_LINES = [
+  { key: 'applications', label: 'Applications to decide', permission: 'affiliates.approve' },
+  { key: 'documents', label: 'Documents to review', permission: 'compliance.review' },
+  { key: 'to_approve', label: 'Payments to approve', permission: 'payouts.approve' },
+  { key: 'to_send', label: 'Approved payments to send', permission: 'payouts.execute' },
+  { key: 'held_sales', label: 'Held sales to decide', permission: 'fraud.review' },
+  { key: 'plan_changes', label: 'Plan changes to approve', permission: 'plans.approve' },
+  { key: 'tasks', label: 'Your tasks due today or late', permission: 'affiliates.notes' },
+] as const;
+export type DigestLineKey = (typeof DIGEST_LINES)[number]['key'];
+/** The hour a summary goes when someone turns it on */
+export const DIGEST_DEFAULT_HOUR = 8;

@@ -84,6 +84,23 @@ test('staff: search the menu with Ctrl+K and hide a page from the menu', async (
   await search.getByPlaceholder('Search pages and partners…').fill('loyalty');
   await expect(search.getByRole('option', { name: /Loyalty.*Hidden from the menu/ })).toBeVisible();
   await page.keyboard.press('Escape');
+
+  // My menu (6.69): hide Traders for me only; Loyalty is already hidden for everyone
+  await sidebar.getByRole('button', { name: 'Hide them again' }).click();
+  await sidebar.locator('[aria-haspopup="menu"]').last().click();
+  await page.getByRole('menuitem', { name: 'My menu' }).click();
+  const mine = page.getByRole('dialog', { name: 'My menu' });
+  await expect(mine.getByRole('checkbox', { name: /^Loyalty/ })).toBeDisabled();
+  await expect(mine.getByText('(hidden for everyone)')).toBeVisible();
+  await mine.getByRole('checkbox', { name: 'Traders' }).click();
+  await mine.getByRole('button', { name: 'Save my menu' }).click();
+  await expect(page.getByText('Your menu is saved')).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'Traders' })).toHaveCount(0);
+  await expect(sidebar.getByRole('button', { name: 'Show 2 hidden pages' })).toBeVisible();
+  // Only mine: the programme's menu still lists one hidden page
+  expect((await prisma.brand.findUniqueOrThrow({ where: { id: DEFAULT_BRAND_ID } })).hiddenMenuPages).toEqual(
+    ['/admin/loyalty'],
+  );
   await context.close();
 });
 

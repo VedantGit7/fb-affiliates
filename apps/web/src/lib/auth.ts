@@ -177,9 +177,13 @@ export const auth = betterAuth({
     },
     sendResetPassword: async ({ user, url, token }) => {
       const kind = passwordEmailKind(url);
-      // A partner or staff invitation works as long as staff chose (lib/invite-link), not a reset
-      // link's hour
-      const stretched = kind === 'partner_invite' || kind === 'staff_invite';
+      // An invitation (a partner, staff, a partner's team member or an advertiser's login) works as
+      // long as staff chose (lib/invite-link), not a reset link's hour (6.69)
+      const stretched =
+        kind === 'partner_invite' ||
+        kind === 'staff_invite' ||
+        kind === 'team_invite' ||
+        kind === 'advertiser_invite';
       const hours = stretched ? await inviteLinkHours() : 1;
       if (stretched) await stretchInviteLink(token, hours);
       // The first-admin command (scripts/create-admin.ts --print-link) shows the link on the
@@ -195,9 +199,9 @@ ${url}
         userId: user.id,
         data:
           kind === 'team_invite'
-            ? { url, account: await teamAccountName(user.id) }
+            ? { url, hours, account: await teamAccountName(user.id) }
             : kind === 'advertiser_invite'
-              ? { url, advertiser: await advertiserName(user.id) }
+              ? { url, hours, advertiser: await advertiserName(user.id) }
               : stretched
                 ? { url, hours }
                 : { url },

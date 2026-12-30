@@ -35,6 +35,9 @@ interface Item {
   lastAt: string | null;
   url?: string | null;
   because?: string;
+  /** A program: the version it runs (6.69) */
+  version?: string | null;
+  versions?: string[];
 }
 interface Row {
   what: string;
@@ -151,6 +154,20 @@ function Items({ items, all }: { items: Item[]; all: Item[] }) {
                 {i.summary}
                 {cause && (i.status === 'down' || i.status === 'warn') && ` (because of: ${cause.label})`}
               </p>
+              {i.group === 'programs' && i.version !== undefined && (
+                <p className="text-xs text-muted-foreground" data-testid={`version-${i.key}`}>
+                  Version{' '}
+                  {(i.versions?.length ? i.versions : i.version ? [i.version] : []).map((v, n) => (
+                    <span key={v}>
+                      {n > 0 && ', '}
+                      <code className="font-mono" title={v}>
+                        {v.slice(0, 7)}
+                      </code>
+                    </span>
+                  ))}
+                  {!i.version && 'not recorded'}
+                </p>
+              )}
             </div>
             <div className="sm:text-right">
               <StatusMark status={i.status} />

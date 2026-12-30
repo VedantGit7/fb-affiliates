@@ -63,5 +63,10 @@ ENV NODE_ENV=production
 COPY --from=builder --chown=node:node /out/node_modules ./node_modules
 COPY --from=builder --chown=node:node /out/package.json ./package.json
 COPY --from=builder --chown=node:node /out/dist ./dist
+# The commit this image was built from, reported to System health (CI passes it; empty elsewhere).
+# Last, so a new commit does not undo the cached layers above.
+ARG GIT_SHA=
+ENV APP_VERSION=${GIT_SHA}
+
 USER node
 CMD ["node", "dist/worker.mjs"]

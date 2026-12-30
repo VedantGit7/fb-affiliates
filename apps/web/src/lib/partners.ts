@@ -218,6 +218,11 @@ export const partnersQuery = z.object({
   joinedTo: z.coerce.date().optional(),
   /** "1": only partners who have not chosen a password yet (invited by staff, not signed in) */
   invited: z.enum(['1']).optional(),
+  /**
+   * A sign-up answer (6.69, 4.56): `traffic:<source>`, `volume:<expected sales>` or
+   * `q:<question id>:<answer>` for a question with choices
+   */
+  answer: z.string().trim().max(400).optional(),
   sort: z.enum(SORTS).default('createdAt'),
   dir: z.enum(['asc', 'desc']).default('desc'),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
@@ -249,6 +254,7 @@ export function partnersWhere(q: PartnersQuery, brandId?: string): Prisma.Affili
   if (q.compliance?.length) and.push({ complianceState: { in: q.compliance } });
   if (q.country) and.push({ country: q.country });
   if (q.invited) and.push({ user: NO_PASSWORD_YET });
+  if (q.answer) and.push(answerWhere(q.answer));
   if (q.joinedFrom || q.joinedTo)
     and.push({
       createdAt: {
@@ -279,7 +285,44 @@ const ROW_SELECT = {
   user: { select: { id: true, name: true, email: true, lastLogin: true } },
   partnerGroup: { select: { id: true, name: true } },
   manager: { select: { id: true, name: true } },
+  phone: true,
+  website: true,
+  socialLinks: true,
+  trafficSources: true,
+  expectedVolume: true,
+  applicationAnswers: true,
 } satisfies Prisma.AffiliateSelect;
+
+/** The partners with one sign-up answer; nobody when it is not one */
+function answerWhere(raw: string): Prisma.AffiliateWhereInput {
+  const [kind, ...rest] = raw.split(':');
+  if (kind === 'traffic' && rest.length) return { trafficSources: { has: rest.join(':') } };
+  if (kind === 'volume' && rest.length) return { expectedVolume: rest.join(':') };
+  if (kind === 'q' && rest.length >= 2) {
+    const [questionId, ...v] = rest;
+    const value = v.join(':');
+    // A choice is kept as text, several choices as a list of text
+    return {
+      OR: [
+        { applicationAnswers: { array_contains: [{ questionId, value }] } },
+        { applicationAnswers: { array_contains: [{ questionId, value: [value] }] } },
+      ],
+    };
+  }
+  return { id: { in: [] } };
+}
+
+/** Stored answers as [{ questionId, label, value }], each value as text */
+export function answersOf(raw: unknown): { questionId: string; label: string; value: string }[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((a) => {
+    if (!a || typeof a !== 'object') return [];
+    const { questionId, label, value } = a as { questionId?: unknown; label?: unknown; value?: unknown };
+    if (typeof questionId !== 'string') return [];
+    const text = Array.isArray(value) ? value.map(String).join('; ') : value == null ? '' : String(value);
+    return text ? [{ questionId, label: typeof label === 'string' ? label : '', value: text }] : [];
+  });
+}
 
 export type PartnerRow = ReturnType<typeof rowView>;
 
@@ -303,6 +346,15 @@ function rowView(a: Prisma.AffiliateGetPayload<{ select: typeof ROW_SELECT }>, s
     paymentFrequency: a.paymentFrequency,
     risk: { score: a.riskScore, level: a.riskLevel, trust: a.trustLevel },
     compliance: { state: a.complianceState, paymentsHeld: a.compliancePaymentsHeld },
+    // What they gave when they applied (4.56)
+    signup: {
+      phone: a.phone,
+      website: a.website,
+      socialLinks: a.socialLinks,
+      trafficSources: a.trafficSources,
+      expectedVolume: a.expectedVolume,
+      answers: answersOf(a.applicationAnswers),
+    },
     stats: stats ?? { clicks: 0, leads: 0, customers: 0, revenueCents: 0, earningsCents: 0 },
   };
 }

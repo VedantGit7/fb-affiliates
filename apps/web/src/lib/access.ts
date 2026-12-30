@@ -19,19 +19,24 @@ import { prisma } from '@/lib/prisma';
 
 const ROLE_TTL_MS = 30_000;
 let cached: { at: number; roles: CustomStaffRole[] } | null = null;
+/** Counts the changes, so a read that started before one is not kept after it (6.69) */
+let generation = 0;
 
 /** The custom staff roles, cached for 30 seconds (cleared at once when this app changes one). */
 export async function customRoles(): Promise<CustomStaffRole[]> {
   if (cached && Date.now() - cached.at < ROLE_TTL_MS) return cached.roles;
+  const started = generation;
   const roles = await prisma.staffRole.findMany({
     select: { key: true, label: true, description: true, permissions: true, includes: true, excludes: true },
     orderBy: { label: 'asc' },
   });
-  cached = { at: Date.now(), roles };
+  // A role changed while this read ran: answer with it, but do not keep it
+  if (started === generation) cached = { at: Date.now(), roles };
   return roles;
 }
 
 export function forgetCustomRoles() {
+  generation++;
   cached = null;
 }
 

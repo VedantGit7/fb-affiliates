@@ -88,6 +88,19 @@ export async function PATCH(request: NextRequest) {
     }
   }
 
+  if (brand.approvalSettings) {
+    const now = await prisma.brand.findUniqueOrThrow({
+      where: { id: brandNow() },
+      select: { approvalSettings: true },
+    });
+    const kept = readApprovalSettings(now.approvalSettings);
+    brand.approvalSettings = {
+      ...brand.approvalSettings,
+      autoSend: brand.approvalSettings.autoSend ?? kept.autoSend,
+      confirmApprove: brand.approvalSettings.confirmApprove ?? kept.confirmApprove,
+    };
+  }
+
   await prisma.$transaction(async (tx) => {
     if (Object.keys(brand).length) await tx.brand.update({ where: { id: brandNow() }, data: brand });
     for (const m of methods ?? []) {

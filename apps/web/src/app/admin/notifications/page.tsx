@@ -1,6 +1,7 @@
 'use client';
 
 /** A staff member's own notification choices, email language and push devices (COMM-3, BEY-16). */
+import { StaffDigestCard } from '@/components/admin/staff-digest-card';
 import { NotificationSettings } from '@/components/notification-settings';
 
 export default function StaffNotificationsPage() {
@@ -13,6 +14,7 @@ export default function StaffNotificationsPage() {
           can see.
         </p>
       </div>
+      <StaffDigestCard />
       <NotificationSettings />
     </div>
   );

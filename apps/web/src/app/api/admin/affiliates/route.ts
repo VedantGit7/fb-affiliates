@@ -13,6 +13,7 @@ import { toCsv } from '@/lib/csv';
 import { currentBrandId } from '@/lib/current-brand';
 import { offeredLanguages } from '@/lib/languages';
 import { notifySubAddedByStaff } from '@/lib/notify';
+import { answerColumns, answerFilters } from '@/lib/partner-answers';
 import { invitationLinks, sendPartnerInvitation } from '@/lib/partner-invitation';
 import {
   cleanTags,
@@ -60,6 +61,15 @@ export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get('format') === 'csv') {
     const { rows } = await listPartners(prisma, q, { all: true, ids: await visibleAffiliateIds(request) });
     const cents = (c: number) => (c / 100).toFixed(2);
+    // What they gave when they applied (4.56): the built-in fields, then one column per question
+    // (those no partner here answered are left out)
+    const signup = await answerColumns();
+    const answered = new Set(rows.flatMap((r) => r.signup.answers.map((a) => a.questionId)));
+    const questions = signup.questions.filter((c) => answered.has(c.id));
+    const field = (r: (typeof rows)[number], key: (typeof signup.fields)[number]['key']) => {
+      const v = r.signup[key];
+      return Array.isArray(v) ? v.join('; ') : (v ?? '');
+    };
     const body = toCsv(
       [
         'Name',
@@ -83,6 +93,8 @@ export async function GET(request: NextRequest) {
         'Trust level',
         'Compliance',
         'Payments held for compliance',
+        ...signup.fields.map((f) => f.header),
+        ...questions.map((c) => c.header),
       ],
       rows.map((r) => [
         r.name,
@@ -106,6 +118,8 @@ export async function GET(request: NextRequest) {
         r.risk.trust,
         STATE_LABEL[r.compliance.state],
         r.compliance.paymentsHeld ? 'Yes' : 'No',
+        ...signup.fields.map((f) => field(r, f.key)),
+        ...questions.map((c) => r.signup.answers.find((a) => a.questionId === c.id)?.value ?? ''),
       ]),
     );
     await logAuditAction({
@@ -125,13 +139,14 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const [list, counts, managers, groups, tags] = await Promise.all([
+  const [list, counts, managers, groups, tags, answers] = await Promise.all([
     listPartners(prisma, q, { ids: await visibleAffiliateIds(request) }),
     statusCounts(prisma, q),
     managerCandidates(prisma),
     prisma.partnerGroup.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     prisma.$queryRaw<{ tag: string; n: bigint }[]>`
       SELECT tag, COUNT(*) AS n FROM affiliates, unnest(tags) AS tag WHERE brand_id = ${brandNow()} GROUP BY tag ORDER BY tag`,
+    answerFilters(),
   ]);
   // The Invited tab shows when each was invited and until when their link works
   const links = q.invited ? await invitationLinks(list.rows.map((r) => r.userId)) : null;
@@ -147,6 +162,8 @@ export async function GET(request: NextRequest) {
     groups,
     units,
     tags: tags.map((t) => ({ tag: t.tag, count: Number(t.n) })),
+    /** The sign-up answers the list can filter on (4.56) */
+    answers,
   });
 }
 

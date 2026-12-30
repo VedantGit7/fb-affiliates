@@ -279,7 +279,9 @@ export default function TeamPage() {
                 <DialogDescription>
                   {draft.id
                     ? tr('Changes apply at their next page load.')
-                    : tr('They get an email to choose their own password. The link expires in an hour.')}
+                    : tr(
+                        'They get an email to choose their own password. The email says how long its link works.',
+                      )}
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-4">

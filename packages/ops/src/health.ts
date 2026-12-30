@@ -30,6 +30,10 @@ export interface HealthItem {
   because?: string;
   /** Waiting in a queue */
   waiting?: number;
+  /** A program: the version (commit) it runs; null when its image did not record one */
+  version?: string | null;
+  /** A program on several servers that run different versions */
+  versions?: string[];
 }
 
 type Env = Record<string, string | undefined>;
@@ -61,8 +65,34 @@ const plural = (n: number, one: string, many = `${one}s`) =>
 
 type Beat = Prisma.SystemHeartbeatGetPayload<object>;
 const flag = (b: Beat, key: string) => (b.info as Record<string, unknown> | null)?.[key] === true;
+const versionOf = (b: Beat) => {
+  const v = (b.info as Record<string, unknown> | null)?.version;
+  return typeof v === 'string' && v ? v : null;
+};
 
+/** Each program's state, with the version its running servers report (6.69) */
 function services(beats: Beat[], now: Date): HealthItem[] {
+  return serviceStates(beats, now).map((item) => {
+    const mine = beats
+      .filter((b) => b.kind === 'SERVICE' && `service:${b.name}` === item.key)
+      .sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime());
+    const alive = mine.filter(
+      (b) => !flag(b, 'stopped') && now.getTime() - b.lastAt.getTime() < SERVICE_SILENT_MS,
+    );
+    const running = alive.length ? alive : mine.slice(0, 1);
+    const vs = [...new Set(running.map(versionOf).filter((v): v is string => !!v))];
+    if (vs.length > 1)
+      return {
+        ...item,
+        version: vs[0],
+        versions: vs,
+        summary: `${item.summary}; its servers run different versions`,
+      };
+    return { ...item, version: vs[0] ?? null };
+  });
+}
+
+function serviceStates(beats: Beat[], now: Date): HealthItem[] {
   return (Object.keys(SERVICES) as ServiceName[]).map((name) => {
     const mine = beats
       .filter((b) => b.kind === 'SERVICE' && b.name === name)

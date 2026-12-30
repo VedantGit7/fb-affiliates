@@ -98,6 +98,7 @@ import { ITEM_TYPE_LABEL, type ItemType, TAX_FORM_LABEL, type TaxForm } from '@f
 import { refreshDailyStats, statsFreshness } from '@fb/stats';
 import { logger, measureMs, withSpan } from '@fb/telemetry';
 import { remindInvitedPartners } from './invite-reminders';
+import { sendStaffDigests } from './staff-digest';
 import { executeRun, type SyncOptions } from './sync';
 
 export interface WorkerConfig {
@@ -149,6 +150,8 @@ export interface WorkerConfig {
   taskReminders?: boolean;
   /** Remind invited partners before their link stops working (off when left out: tests share the database) */
   inviteReminders?: boolean;
+  /** Staff daily summaries that are due (off when left out: tests share the database) */
+  staffDigests?: boolean;
   /** Send outgoing webhooks: all (true), none (false/left out), or only these endpoints' (tests) */
   webhooks?: boolean | { endpointIds: string[] };
   /** Send web pushes for new notifications (off when left out: tests share the database) */
@@ -597,6 +600,11 @@ export async function tick(prisma: PrismaClient, config: WorkerConfig, opts: Syn
     remindInvitedPartners(prisma, now()),
   );
 
+  // 17b. Staff daily summaries at the hour each chose (step 6.69)
+  const staffDigests = await job('staff_digests', config.staffDigests, 0, () =>
+    sendStaffDigests(prisma, now()),
+  );
+
   // 18. Outgoing webhooks due (claimed with SKIP LOCKED)
   const webhooks = await job(
     'webhooks',
@@ -673,6 +681,7 @@ export async function tick(prisma: PrismaClient, config: WorkerConfig, opts: Syn
     tradesConverted,
     reminders,
     inviteReminders,
+    staffDigests,
     webhooks,
     pushes,
     news,

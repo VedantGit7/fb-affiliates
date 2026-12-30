@@ -131,12 +131,13 @@ export const TEMPLATES: readonly TemplateDef[] = [
     key: 'advertiser_invite',
     label: 'Advertiser login invitation',
     description:
-      'Sent to an advertiser’s contact when staff give them a login to the advertiser portal, to choose a password.',
+      'Sent to an advertiser’s contact when staff give them a login to the advertiser portal, to choose a password. {hours}: how long the link works, the same setting as partner invitations (Partners → Invited).',
     audience: 'anyone',
     category: 'security',
     sample: {
       url: 'https://partners.example/reset-password?token=sample&invite=advertiser',
       advertiser: 'Acme Trading',
+      hours: 72,
     },
     render: (d, { tr }) => ({
       subject: tr('Your advertiser login for Funded Beyond Partners'),
@@ -146,7 +147,8 @@ export const TEMPLATES: readonly TemplateDef[] = [
           advertiser: str(d.advertiser) || tr('your company'),
         }),
         tr(
-          'Use the button below to choose your password. The link expires in 1 hour; ask your contact for a new one if it has.',
+          'Use the button below to choose your password. The link works for {hours, plural, one {# hour} other {# hours}}; ask your contact for a new one if it has run out.',
+          { hours: Math.max(1, Math.trunc(Number(d.hours)) || 1) },
         ),
       ],
       action: { label: tr('Choose a password'), url: str(d.url) },
@@ -171,6 +173,55 @@ export const TEMPLATES: readonly TemplateDef[] = [
       paragraphs: [`Hi ${first(d.name)},`, str(d.title), str(d.detail)],
       action: { label: 'Open System health', url: `${appUrl}/admin/system` },
     }),
+  }),
+  def({
+    key: 'staff_digest',
+    label: 'Daily summary for staff',
+    description:
+      'Once a day, at the hour each staff member chose on their Notifications page: what waits for them (applications, documents, payments to approve and to send, held sales, plan changes, tasks due), only what their role and data scope cover. Not sent on a day when nothing waits.',
+    audience: 'staff',
+    category: 'account',
+    sample: {
+      name: 'Alex Staff',
+      date: '2026-12-31',
+      sections: [
+        {
+          brand: null,
+          items: [
+            { label: 'Applications to decide', count: 3 },
+            { label: 'Documents to review', count: 2 },
+            { label: 'Payments to approve', count: 5 },
+          ],
+        },
+      ],
+    },
+    render: (d, { appUrl }) => {
+      const sections = (Array.isArray(d.sections) ? d.sections : []) as {
+        brand?: string | null;
+        items?: { label?: unknown; count?: unknown }[];
+      }[];
+      const several = sections.length > 1;
+      const facts = sections.flatMap((s) =>
+        (s.items ?? []).map(
+          (i) =>
+            [several && s.brand ? `${s.brand}: ${str(i.label)}` : str(i.label), str(i.count)] as [
+              string,
+              string,
+            ],
+        ),
+      );
+      const total = facts.reduce((n, f) => n + (Number(f[1]) || 0), 0);
+      return {
+        subject: `${total} ${total === 1 ? 'thing waits' : 'things wait'} for you in the back office`,
+        heading: 'Your daily summary',
+        paragraphs: [
+          `Hi ${first(d.name)}, this is what waits for you today${d.date ? ` (${day(d.date)})` : ''}.`,
+          'You get this email because you turned it on under Notifications; turn it off there, or choose another hour.',
+        ],
+        facts,
+        action: { label: 'Open the back office', url: `${appUrl}/admin` },
+      };
+    },
   }),
   def({
     key: 'task_reminder',
@@ -333,12 +384,13 @@ export const TEMPLATES: readonly TemplateDef[] = [
     key: 'team_invite',
     label: 'Team member invitation',
     description:
-      'Sent when a partner adds a team member to their account, so the member chooses their own password.',
+      'Sent when a partner adds a team member to their account, so the member chooses their own password. {hours}: how long the link works, the same setting as partner invitations (Partners → Invited).',
     audience: 'partner',
     category: 'security',
     sample: {
       url: 'https://partners.example/reset-password?token=sample&invite=team',
       account: 'Acme Media',
+      hours: 72,
     },
     render: (d, { tr }) => ({
       subject: d.account
@@ -347,8 +399,11 @@ export const TEMPLATES: readonly TemplateDef[] = [
       heading: tr('Join your team’s partner account'),
       paragraphs: [
         tr(
-          '{account} added you as a team member on Funded Beyond Partners. Use the button below to choose your password; the link expires in 1 hour.',
-          { account: str(d.account) || tr('A partner') },
+          '{account} added you as a team member on Funded Beyond Partners. Use the button below to choose your password; the link works for {hours, plural, one {# hour} other {# hours}}.',
+          {
+            account: str(d.account) || tr('A partner'),
+            hours: Math.max(1, Math.trunc(Number(d.hours)) || 1),
+          },
         ),
         tr(
           'You will see what the account owner lets you use. If the link has expired, use “Forgot password” on the sign-in page.',
@@ -931,6 +986,78 @@ export const TEMPLATES: readonly TemplateDef[] = [
       ],
       action: { label: tr('See your earnings'), url: `${appUrl}/affiliate` },
     }),
+  }),
+  def({
+    key: 'sale_in_review',
+    label: 'Sale held for review',
+    description:
+      'A sale (or reset) of the partner is held while staff check the customer; it earns nothing until it passes. {reason}: why, as the partner sees it on the Traders page.',
+    audience: 'partner',
+    category: 'sale_reviews',
+    sample: {
+      trader: 'jane.trader',
+      type: 'PURCHASE',
+      reason: 'The customer’s country is not one this programme pays for.',
+      at: '2026-12-01T09:30:00Z',
+    },
+    render: (d, { appUrl, tr }) => {
+      const reset = d.type === 'RESET';
+      return {
+        subject: reset ? tr('A reset of yours is in review') : tr('A sale of yours is in review'),
+        heading: reset ? tr('A reset is in review') : tr('A sale is in review'),
+        paragraphs: [
+          d.trader
+            ? reset
+              ? tr('A reset of trader {trader} is held while we check it.', { trader: str(d.trader) })
+              : tr('A sale of trader {trader} is held while we check it.', { trader: str(d.trader) })
+            : reset
+              ? tr('A reset is held while we check it.')
+              : tr('A sale is held while we check it.'),
+          ...(d.reason ? [tr(str(d.reason))] : []),
+          tr('It earns a commission only if it passes. We will tell you when it is decided.'),
+        ],
+        facts: [[tr('Date'), day(d.at, tr.locale)]],
+        action: { label: tr('See your held sales'), url: `${appUrl}/affiliate/traders#held-sales` },
+      };
+    },
+  }),
+  def({
+    key: 'sale_rejected',
+    label: 'Sale rejected',
+    description:
+      'Staff (or a rule) rejected a held sale or reset of the partner, so it earns no commission. {reason}: the note staff wrote for the partner.',
+    audience: 'partner',
+    category: 'sale_reviews',
+    sample: {
+      trader: 'jane.trader',
+      type: 'PURCHASE',
+      reason: 'This sale did not pass our checks, so it earns no commission.',
+      at: '2026-12-02T09:30:00Z',
+    },
+    render: (d, { appUrl, tr }) => {
+      const reset = d.type === 'RESET';
+      return {
+        subject: reset ? tr('A reset of yours was rejected') : tr('A sale of yours was rejected'),
+        heading: reset ? tr('A reset was rejected') : tr('A sale was rejected'),
+        paragraphs: [
+          d.trader
+            ? reset
+              ? tr('A reset of trader {trader} was rejected, so it earns no commission.', {
+                  trader: str(d.trader),
+                })
+              : tr('A sale of trader {trader} was rejected, so it earns no commission.', {
+                  trader: str(d.trader),
+                })
+            : reset
+              ? tr('A reset was rejected, so it earns no commission.')
+              : tr('A sale was rejected, so it earns no commission.'),
+          ...(d.reason ? [tr(str(d.reason))] : []),
+          tr('If you think this is wrong, reply to your partner manager.'),
+        ],
+        facts: [[tr('Date'), day(d.at, tr.locale)]],
+        action: { label: tr('See your sales'), url: `${appUrl}/affiliate/traders#held-sales` },
+      };
+    },
   }),
   def({
     key: 'loyalty_level_up',

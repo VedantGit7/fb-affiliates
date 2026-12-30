@@ -163,6 +163,14 @@ interface Payment {
   invoice: { id: string; number: string } | null;
 }
 
+/** What approving sent through the providers (Payment settings → Send on approval) */
+interface AutoSent {
+  queued: number;
+  paid: number;
+  skipped: string[];
+  problems: string[];
+}
+
 interface Summary {
   currency: string;
   liabilities: {
@@ -208,7 +216,13 @@ interface Settings {
   paymentCycleDay: number;
   paymentCycleWeekday: number;
   payoutAccountHoldHours: number;
-  approvalSettings: { risk: StageSetting; marketing: StageSetting; separateStaff: boolean };
+  approvalSettings: {
+    risk: StageSetting;
+    marketing: StageSetting;
+    separateStaff: boolean;
+    autoSend: boolean;
+    confirmApprove: boolean;
+  };
   paymentRequests: boolean;
   splitPayments: boolean;
   methods: MethodSetting[];
@@ -304,6 +318,9 @@ export default function PayoutsPage() {
   const [payments, setPayments] = useState<Payment[] | null>(null);
   const [toSend, setToSend] = useState<Payment[] | null>(null);
   const [routes, setRoutes] = useState<Routes>({});
+  // Payment settings: ask before approving, and send on approval for this person (6.69)
+  const [approveCfg, setApproveCfg] = useState({ confirm: true, sends: false });
+  const [toApprove, setToApprove] = useState<Payment[] | null>(null);
   // The tab to open (a notification links to ?tab=send)
   const [tab, setTab] = useState('approval');
   useEffect(() => {
@@ -342,13 +359,18 @@ export default function PayoutsPage() {
       ...(stage !== ALL && { stage }),
     });
     try {
-      const r = await api<{ payments: Payment[]; stagesOn: boolean; stageCounts: Record<string, number> }>(
-        `/api/admin/payments?${qs}`,
-      );
+      const r = await api<{
+        payments: Payment[];
+        stagesOn: boolean;
+        stageCounts: Record<string, number>;
+        confirmApprove?: boolean;
+        sendsOnApproval?: boolean;
+      }>(`/api/admin/payments?${qs}`);
       // Drop a response for a cycle that is no longer selected
       if (cycleRef.current === id) {
         setPayments(r.payments);
         setStageInfo({ on: r.stagesOn, counts: r.stageCounts });
+        setApproveCfg({ confirm: r.confirmApprove !== false, sends: !!r.sendsOnApproval });
       }
     } catch (e) {
       toast.error((e as Error).message);
@@ -426,6 +448,55 @@ export default function PayoutsPage() {
       done,
     );
 
+  /** What sending on approval did (6.69), said once for all the payments approved */
+  const sayAutoSent = (sent: (AutoSent | null | undefined)[]) => {
+    const done = sent.filter((s): s is AutoSent => !!s);
+    if (!done.length) return;
+    const queued = done.reduce((n, s) => n + s.queued, 0);
+    const paid = done.reduce((n, s) => n + s.paid, 0);
+    const problems = done.flatMap((s) => s.problems);
+    const notSent = done.filter((s) => !s.queued && s.skipped.length).length;
+    if (queued)
+      toast.success(
+        `${plural(queued, 'transfer')} sent to the providers${paid ? `, ${paid} paid already` : ''}.`,
+      );
+    if (notSent)
+      toast.message(`${plural(notSent, 'payment')} wait to be sent by hand (no provider for their method).`);
+    if (problems.length) toast.error(problems.slice(0, 3).join(' · '));
+  };
+
+  /** Approves one payment or several, after asking when Payment settings say so (6.69, 4.107) */
+  const approve = (list: Payment[]) => (approveCfg.confirm ? setToApprove(list) : doApprove(list));
+  const doApprove = (list: Payment[]) => {
+    setToApprove(null);
+    const [only] = list;
+    if (list.length === 1 && only)
+      return run(
+        `${only.id}:approve`,
+        async () => {
+          const r = await api<{ sent?: AutoSent }>(`/api/admin/payments/${only.id}`, {
+            method: 'POST',
+            json: { action: 'approve' },
+          });
+          sayAutoSent([r.sent]);
+        },
+        'Approved',
+      );
+    return run(
+      'bulk',
+      async () => {
+        const r = await api<{ results: { error?: string; sent?: AutoSent }[] }>('/api/admin/payments', {
+          method: 'POST',
+          json: { ids: list.map((p) => p.id) },
+        });
+        const failed = r.results.filter((x) => x.error).length;
+        if (failed) toast.error(`${failed} could not be approved`);
+        sayAutoSent(r.results.map((x) => x.sent));
+      },
+      'Payments approved',
+    );
+  };
+
   const inReview = (payments ?? []).filter((p) => p.status === 'IN_APPROVAL');
   // Finance approves those with every sign-off; a stage filter signs off its own
   const readyToApprove = inReview.filter((p) => !p.approval || p.approval.next === 'finance');
@@ -437,6 +508,46 @@ export default function PayoutsPage() {
 
   return (
     <div className="space-y-6 p-6">
+      <Dialog open={!!toApprove} onOpenChange={(o) => !o && setToApprove(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {toApprove?.length === 1
+                ? 'Approve this payment?'
+                : `Approve ${toApprove?.length ?? 0} payments?`}
+            </DialogTitle>
+            <DialogDescription>
+              {toApprove && (
+                <>
+                  {toApprove.length === 1 && toApprove[0]
+                    ? `${toApprove[0].affiliate.name} (${toApprove[0].affiliate.referralCode}): `
+                    : 'In all: '}
+                  {money(
+                    toApprove.reduce(
+                      (n, p) => n + (p.preview?.payableCents ?? p.amountBaseCents ?? p.commissionCents),
+                      0,
+                    ),
+                    currency,
+                  )}
+                  . Approving writes {toApprove.length === 1 ? 'it' : 'them'} into the books as owed to the
+                  partner.{' '}
+                  {approveCfg.sends
+                    ? 'It is also sent through the payout provider of each method that has one (Payment settings → Send on approval).'
+                    : 'Sending is a separate step.'}
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setToApprove(null)}>
+              Cancel
+            </Button>
+            <Button onClick={() => toApprove && doApprove(toApprove)} data-testid="confirm-approve">
+              {approveCfg.sends ? 'Approve and send' : 'Approve'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <div>
         <h1 className="text-2xl font-semibold">Payouts</h1>
         <p className="text-sm text-muted-foreground">
@@ -633,23 +744,7 @@ export default function PayoutsPage() {
                     </Button>
                   )}
                   {canApprove && readyToApprove.length > 0 && stage !== 'risk' && stage !== 'marketing' && (
-                    <Button
-                      disabled={busy === 'bulk'}
-                      onClick={() =>
-                        run(
-                          'bulk',
-                          async () => {
-                            const r = await api<{ results: { error?: string }[] }>('/api/admin/payments', {
-                              method: 'POST',
-                              json: { ids: readyToApprove.map((p) => p.id) },
-                            });
-                            const failed = r.results.filter((x) => x.error).length;
-                            if (failed) toast.error(`${failed} could not be approved`);
-                          },
-                          'Payments approved',
-                        )
-                      }
-                    >
+                    <Button disabled={busy === 'bulk'} onClick={() => approve(readyToApprove)}>
                       Approve all ({readyToApprove.length})
                     </Button>
                   )}
@@ -670,7 +765,7 @@ export default function PayoutsPage() {
                         onSignOff={(st) =>
                           review(p, { action: 'signoff', stage: st }, `${STAGE_LABEL[st]} signed off`)
                         }
-                        onApprove={() => review(p, { action: 'approve' }, 'Approved')}
+                        onApprove={() => approve([p])}
                         onRelease={() => review(p, { action: 'release' }, 'Back in approval')}
                         onMove={() => review(p, { action: 'move' }, 'Moved to the next cycle')}
                         onDialog={(kind) => setAction({ kind, payment: p })}
@@ -1685,6 +1780,40 @@ function SettingsTab({ canManage }: { canManage: boolean }) {
                 }
               />
               <Label htmlFor="separate-staff">A different person for each stage and for approval</Label>
+            </div>
+            <div className="flex items-start gap-2">
+              <Switch
+                id="confirm-approve"
+                checked={s.approvalSettings.confirmApprove}
+                disabled={!canManage}
+                onCheckedChange={(v) =>
+                  setS({ ...s, approvalSettings: { ...s.approvalSettings, confirmApprove: v } })
+                }
+              />
+              <div>
+                <Label htmlFor="confirm-approve">Ask before approving</Label>
+                <p className="text-xs text-muted-foreground">
+                  Approving shows the partner and the amount (or how many and the total) and asks first.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-2">
+              <Switch
+                id="auto-send"
+                checked={s.approvalSettings.autoSend}
+                disabled={!canManage}
+                onCheckedChange={(v) =>
+                  setS({ ...s, approvalSettings: { ...s.approvalSettings, autoSend: v } })
+                }
+              />
+              <div>
+                <Label htmlFor="auto-send">Send on approval</Label>
+                <p className="text-xs text-muted-foreground">
+                  Approving also sends the payment through its method&apos;s payout provider, when the person
+                  approving may send payments. Methods without a provider are still exported or marked paid by
+                  hand, and anything a provider refuses comes back to staff.
+                </p>
+              </div>
             </div>
           </section>
 

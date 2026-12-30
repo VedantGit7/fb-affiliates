@@ -312,6 +312,19 @@ describe('a held sale', () => {
       where: { userId: p.user.id, category: 'sale_reviews' },
     });
     expect(notes.map((x) => x.kind).sort()).toEqual(['partner.sale_in_review', 'partner.sale_rejected']);
+    // ...and by email too, with the reason, unless they turned it off (6.69)
+    const mails = await prisma.emailMessage.findMany({
+      where: { userId: p.user.id, kind: { in: ['sale_in_review', 'sale_rejected'] } },
+      orderBy: { kind: 'asc' },
+    });
+    expect(mails.map((m) => [m.kind, m.status])).toEqual([
+      ['sale_in_review', 'QUEUED'],
+      ['sale_rejected', 'QUEUED'],
+    ]);
+    expect(mails[1].data).toMatchObject({
+      reason: 'Big purchases count once the customer trades. This customer did not meet that.',
+    });
+    expect(mails[0].subject).toMatch(/in review/);
     const staffNote = await prisma.notification.findFirst({
       where: { kind: 'staff.quality_hold', body: { contains: refundRule.name } },
     });

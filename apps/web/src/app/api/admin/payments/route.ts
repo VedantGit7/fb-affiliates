@@ -10,6 +10,7 @@ import { APPROVAL_STAGES, readApprovalSettings, STAGE_PERMISSION } from '@fb/sha
 import { type NextRequest, NextResponse } from 'next/server';
 import { affiliateFilter, inScope, visibleAffiliateIds } from '@/lib/access';
 import { logAuditAction } from '@/lib/audit';
+import { SEND_NOW, sendApproved, sendsOnApproval } from '@/lib/auto-send';
 import { brandNow } from '@/lib/brand-context';
 import {
   approvalOf,
@@ -18,7 +19,7 @@ import {
   presentPayment,
   waitingAtStage,
 } from '@/lib/payments';
-import { requirePermission, staffContext } from '@/lib/permissions';
+import { can, requirePermission, staffContext } from '@/lib/permissions';
 import { prisma } from '@/lib/prisma';
 
 const STATUSES: PaymentStatus[] = [
@@ -136,6 +137,9 @@ export async function GET(request: NextRequest) {
     routes,
     stageCounts,
     stagesOn: settings.risk.enabled || settings.marketing.enabled,
+    // Approving asks first, and whether it also sends for this person (6.69)
+    confirmApprove: settings.confirmApprove,
+    sendsOnApproval: settings.autoSend && can(request, 'payouts.execute'),
     nextCursor: rows.length > limit ? page[page.length - 1]?.id : null,
     totals: Object.fromEntries(
       totals.map((t) => [
@@ -170,7 +174,14 @@ export async function POST(request: NextRequest) {
     if (owners.some((p) => !inScope(visible, p.affiliateId)))
       return NextResponse.json({ error: 'One of the payments is not in your data scope' }, { status: 404 });
   }
-  const results: { id: string; status?: string; error?: string }[] = [];
+  const results: {
+    id: string;
+    status?: string;
+    error?: string;
+    sent?: Awaited<ReturnType<typeof sendApproved>>;
+  }[] = [];
+  const sends = !stage && (await sendsOnApproval(request));
+  const budget = { left: SEND_NOW };
   for (const id of parsed.data.ids) {
     if (stage) {
       try {
@@ -192,7 +203,6 @@ export async function POST(request: NextRequest) {
     }
     try {
       const r = await approvePayment(prisma, id, { by: staff?.userId ?? null });
-      results.push({ id, status: r.status });
       await logAuditAction({
         request,
         actorId: staff?.userId ?? 'unknown',
@@ -201,6 +211,8 @@ export async function POST(request: NextRequest) {
         objectId: id,
         payload: { status: r.status, amountCents: r.preview.payableCents, bulk: true },
       });
+      const sent = sends ? await sendApproved(request, id, staff?.userId ?? null, budget) : null;
+      results.push({ id, status: r.status, ...(sent && { sent }) });
     } catch (e) {
       if (!(e instanceof PaymentError)) throw e;
       results.push({ id, error: e.message });

@@ -86,7 +86,7 @@ export const IMPORT_KINDS: Record<ImportKind, { label: string; description: stri
   PARTNERS: {
     label: 'Partners',
     description:
-      'Partner accounts, from another affiliate tool or a list of sub-affiliates: old referral codes are kept, and with a master each joins under that partner (as Add sub-affiliate does).',
+      'Partner accounts, from another affiliate tool or a list of sub-affiliates: old referral codes are kept, with a master each joins under that partner (as Add sub-affiliate does), and with a plan each gets that commission plan of their own.',
     columns: [
       { name: 'email', required: true, help: 'Login email' },
       { name: 'name', required: true, help: 'Name shown in the back office' },
@@ -98,6 +98,10 @@ export const IMPORT_KINDS: Record<ImportKind, { label: string; description: stri
       },
       { name: 'phone', help: 'With the country code, e.g. +971 50 123 4567' },
       { name: 'company', help: 'Company name' },
+      {
+        name: 'plan',
+        help: 'Name or ID of an active commission plan, theirs from today (empty: the usual plan)',
+      },
     ],
   },
   TRADERS: {
@@ -498,6 +502,9 @@ const HANDLERS: Record<ImportKind, Handler> = {
     if (masterKey && (masterKey.toLowerCase() === email || masterKey.toLowerCase() === code.toLowerCase()))
       fail('a partner cannot be their own master');
     const master = masterKey && !(ctx.dryRun && planned(masterKey)) ? await ctx.partner(masterKey) : null;
+    // A plan of their own (6.69), as Add a partner sets it
+    const planCell = (r.plan ?? '').trim();
+    const plan = planCell ? ((await findActivePlan(planCell)) ?? fail(`no active plan "${planCell}"`)) : null;
     if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) return 'skipped';
     if (ctx.dryRun) {
       ctx.seen.add(`planned:${email}`);
@@ -532,6 +539,11 @@ const HANDLERS: Record<ImportKind, Handler> = {
           });
           await autoPlaceBinary(tx, a.id, master.id, ctx.now);
         }
+        // A new partner has no plan of their own yet, so nothing to end first
+        if (plan)
+          await tx.planAssignment.create({
+            data: { planId: plan.id, affiliateId: a.id, effectiveFrom: ctx.now, createdById: ctx.staffId },
+          });
         return a;
       })
       .catch((e) => (e instanceof TreeError ? fail(`master: ${e.message}`) : Promise.reject(e)));

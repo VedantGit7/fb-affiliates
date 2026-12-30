@@ -12,6 +12,7 @@
 import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { DEFAULT_BRAND_ID } from '@fb/db';
 import { signEventsRequest } from '@fb/platforms';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, createTestUser, prisma, trackUser } from '../helpers/db';
@@ -438,6 +439,17 @@ describe('advertiser logins and their portal (NET-1)', () => {
     expect(listed.body.logins[0]).toMatchObject({ email: advertiser.email, invitePending: true });
 
     const msg = await waitForEmail(advertiser.email, t0);
+    // The link works for the invitation hours (Partners → Invited), not a reset link's hour (6.69)
+    const { inviteLinkHours } = await prisma.brand.findUniqueOrThrow({
+      where: { id: DEFAULT_BRAND_ID },
+      select: { inviteLinkHours: true },
+    });
+    const [stretched] = await prisma.verification.findMany({
+      where: { value: user.id, identifier: { startsWith: 'reset-password:' } },
+    });
+    expect(Math.abs(stretched.expiresAt.getTime() - Date.now() - inviteLinkHours * 3_600_000)).toBeLessThan(
+      5 * 60_000,
+    );
     expect(msg.Subject).toMatch(/advertiser login/i);
     const link = await linkFromEmail(msg, '/reset-password/');
     const landing = await fetch(link.replace(/^https?:\/\/[^/]+/, BASE_URL), { redirect: 'manual' });

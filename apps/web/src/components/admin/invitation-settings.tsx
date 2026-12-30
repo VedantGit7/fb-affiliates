@@ -72,9 +72,9 @@ export function InvitationSettings({ canManage }: { canManage: boolean }) {
         <div className="min-w-0 flex-[1_1_18rem]">
           <div className="font-medium">How long an invitation link works</div>
           <div className="text-muted-foreground">
-            The link in the email a partner gets when you add them (or send it again), and a new staff member
-            gets when invited, 1 to 168 hours. Links sent before keep the time they had. A password-reset link
-            always works for 1 hour.
+            The link in every invitation email, 1 to 168 hours: a partner you add (or send it again), a new
+            staff member, a partner's team member and an advertiser's login. Links sent before keep the time
+            they had. A password-reset link always works for 1 hour.
           </div>
         </div>
         <form

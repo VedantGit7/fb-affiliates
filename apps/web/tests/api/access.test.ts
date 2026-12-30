@@ -4,6 +4,7 @@
  * members with their own permissions and campaigns (PRT-13).
  */
 import { randomBytes } from 'node:crypto';
+import { DEFAULT_BRAND_ID } from '@fb/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   cleanup,
@@ -370,6 +371,17 @@ describe('partner team members (PRT-13)', () => {
 
     const msg = await waitForEmail(email, t0);
     expect(msg.Subject).toMatch(/invited/i);
+    // The link works for the invitation hours (Partners → Invited), not a reset link's hour (6.69)
+    const { inviteLinkHours } = await prisma.brand.findUniqueOrThrow({
+      where: { id: DEFAULT_BRAND_ID },
+      select: { inviteLinkHours: true },
+    });
+    const [stretched] = await prisma.verification.findMany({
+      where: { value: invited.body.member.user.id, identifier: { startsWith: 'reset-password:' } },
+    });
+    expect(Math.abs(stretched.expiresAt.getTime() - Date.now() - inviteLinkHours * 3_600_000)).toBeLessThan(
+      5 * 60_000,
+    );
     const link = await linkFromEmail(msg, '/reset-password/');
     const landing = await fetch(link.replace(/^https?:\/\/[^/]+/, BASE_URL), { redirect: 'manual' });
     const target = new URL(landing.headers.get('location') ?? '', BASE_URL);

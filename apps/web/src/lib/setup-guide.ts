@@ -90,7 +90,14 @@ export async function detectSetup(brandId: string): Promise<Record<SetupStepKey,
       prisma.payoutMethodSetting.count({ where: { brandId, enabled: true } }),
       prisma.mailProvider.count({ where: { brandId, enabled: true } }),
       prisma.affiliate.count({ where: { brandId } }),
-      prisma.user.count({ where: { role: 'ADMIN', status: 'ACTIVE' } }),
+      // Staff who may work in this brand: those limited to it, and those not limited to any (6.69)
+      prisma.user.count({
+        where: {
+          role: 'ADMIN',
+          status: 'ACTIVE',
+          OR: [{ staffBrandIds: { isEmpty: true } }, { staffBrandIds: { has: brandId } }],
+        },
+      }),
     ]);
   return {
     platform: connectors > 0,

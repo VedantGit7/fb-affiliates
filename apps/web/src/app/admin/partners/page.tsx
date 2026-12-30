@@ -63,7 +63,15 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -85,6 +93,14 @@ interface Row {
   lastLogin: string | null;
   risk: { score: number; level: RiskLevelKey; trust: string };
   compliance: { state: ComplianceStateKey; paymentsHeld: boolean };
+  signup: {
+    phone: string | null;
+    website: string | null;
+    socialLinks: string[];
+    trafficSources: string[];
+    expectedVolume: string | null;
+    answers: { questionId: string; label: string; value: string }[];
+  };
   stats: { clicks: number; leads: number; customers: number; revenueCents: number; earningsCents: number };
 }
 
@@ -100,6 +116,8 @@ interface ListResponse {
   groups: { id: string; name: string }[];
   units: { id: string; name: string; depth: number }[];
   tags: { tag: string; count: number }[];
+  /** Sign-up answers to filter on (4.56) */
+  answers: { label: string; options: { value: string; label: string }[] }[];
 }
 
 interface SavedView {
@@ -116,6 +134,7 @@ const COLUMNS = [
   { key: 'manager', label: 'Manager' },
   { key: 'tags', label: 'Tags' },
   { key: 'country', label: 'Country' },
+  { key: 'signup', label: 'Sign-up answers' },
   { key: 'joinedAt', label: 'Joined', sort: 'createdAt' },
   { key: 'lastLogin', label: 'Last sign-in', sort: 'lastLogin' },
   { key: 'clicks', label: 'Clicks', sort: 'clicks', num: true },
@@ -163,9 +182,36 @@ const FILTER_KEYS = [
   'risk',
   'compliance',
   'country',
+  'answer',
   'joinedFrom',
   'joinedTo',
 ] as const;
+
+/** What a partner gave when they applied (4.56), short; every answer in the tooltip */
+function SignupAnswers({ s }: { s: Row['signup'] }) {
+  const lines = [
+    ...(s.trafficSources.length ? [s.trafficSources.join(', ')] : []),
+    ...(s.expectedVolume ? [s.expectedVolume] : []),
+    ...s.answers.map((a) => `${a.label}: ${a.value}`),
+  ];
+  if (!lines.length) return <span className="text-muted-foreground">—</span>;
+  const all = [
+    ...(s.phone ? [`Phone: ${s.phone}`] : []),
+    ...(s.website ? [`Website: ${s.website}`] : []),
+    ...(s.socialLinks.length ? [`Social: ${s.socialLinks.join(', ')}`] : []),
+    ...lines,
+  ];
+  return (
+    <div className="max-w-64 space-y-0.5 text-xs" title={all.join('\n')}>
+      {lines.slice(0, 3).map((l) => (
+        <div key={l} className="truncate">
+          {l}
+        </div>
+      ))}
+      {lines.length > 3 && <div className="text-muted-foreground">+{lines.length - 3} more</div>}
+    </div>
+  );
+}
 
 function PartnersGrid() {
   const router = useRouter();
@@ -848,6 +894,29 @@ function PartnersGrid() {
             <SelectItem value="COMPLETE">Complete</SelectItem>
           </SelectContent>
         </Select>
+        {!!data?.answers?.length && (
+          <Select
+            value={params.get('answer') ?? 'any'}
+            onValueChange={(v) => setParams({ answer: v === 'any' ? null : v })}
+          >
+            <SelectTrigger className="w-52" aria-label="Sign-up answer" data-testid="answer-filter">
+              <SelectValue placeholder="Sign-up answer" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="any">Any sign-up answer</SelectItem>
+              {data.answers.map((f) => (
+                <SelectGroup key={f.label}>
+                  <SelectLabel>{f.label}</SelectLabel>
+                  {f.options.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <CountrySelect
           aria-label="Country"
           className="w-48"
@@ -1182,6 +1251,11 @@ function PartnersGrid() {
                         </TableCell>
                       )}
                       {show('country') && <TableCell>{r.country ?? '—'}</TableCell>}
+                      {show('signup') && (
+                        <TableCell data-testid="signup-answers">
+                          <SignupAnswers s={r.signup} />
+                        </TableCell>
+                      )}
                       {show('joinedAt') && (
                         <TableCell className="whitespace-nowrap">{day(r.joinedAt)}</TableCell>
                       )}

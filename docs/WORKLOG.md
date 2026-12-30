@@ -5,6 +5,39 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-31: Staff and partner improvements (built locally, not yet released)
+
+The rest of the improvements list (OPEN-ITEMS 6.69; closes 4.46, 4.50, 4.56, 4.106 and 4.107, and the two left-opens of 6.67 and 6.68).
+
+**Changed**
+
+- *My menu* in the account menu: each staff member hides pages from their own menu (`users.hidden_menu_pages`, `PUT /api/admin/menu {mine}`); pages the owner hid show greyed there. *Invite your team* counts staff of this brand.
+- Team-member and advertiser invitation links last `invite_link_hours`; both emails say how long (Spanish updated).
+- The tracker, API and worker images take `GIT_SHA` as `APP_VERSION` and report it in their heartbeat; System health shows each program's version and notes servers on different versions.
+- Daily summary by email: a card on *Notifications* (`/api/admin/digest`, `users.digest_hour`), the worker job `staff_digests` (`apps/connector/src/staff-digest.ts`, `STAFF_DIGESTS`), the editable email `staff_digest`. Lines come from `DIGEST_LINES` in `@fb/shared/notifications`, each with its permission; counts follow the data scope and brands.
+- Partners get `sale_in_review` and `sale_rejected` emails with the reason (16 Spanish texts), under the new email choice *A sale of mine goes to review or is rejected*.
+- *Payouts → Settings*: *Ask before approving* (on) opens a confirmation with the partner and amount or the total; *Send on approval* (off) sends through the providers for staff with `payouts.execute` (`src/lib/auto-send.ts`, up to 20 at once).
+- The partner import takes `plan` (name or ID of an active plan). The partners list has a *Sign-up answers* column, an `answer` filter (traffic source, expected sales, questions with choices) and the answers in the CSV export (`src/lib/partner-answers.ts`).
+- Migrations `0062_my_menu` and `0063_staff_digest` (columns only).
+
+**Found by the tests**
+
+- A full API run failed twice on a custom role that had no permissions for a moment. The custom-role cache could keep a read that started before a role was saved, so a new role could be unknown for up to 30 seconds. A read overtaken by a change is no longer kept (`src/lib/access.ts`, test `role-cache.test.ts`); the new payouts test makes its role through the app.
+- The shared notification-choices test needed the new email choice; the summary card's list started each item with a capital.
+
+**Checked**
+
+- Typecheck (shared, db, mail, ingest, ops, connector, web), Biome on every changed file, i18n (es: 2725 translated, 0 missing), `next build`; no drift after 0063.
+- Unit tests: shared 473, mail 52, ingest 191, ops 35 (versions per program), connector 46 (the summary: hour in the brand's time zone, role and scope, once a day, none when nothing waits, off), web 980.
+- Web API suite: 646 passed, 6 skipped. New cases: one's own menu, invitation hours for team and advertisers, sale emails queued with the reason, send on approval for finance and not for an approver, the plan column, sign-up answers in the list, filter and export. One timing test (sign-in limits) failed once under load and passed on its own; nothing here touches it.
+- Browser tests, the whole suite: 93 passed, 1 skipped, 2 failed; both pass on a rerun (5 of 5). The finance test expected one part of a split payment in the new confirmation, which shows the whole amount ($500.00) and now checks that; the too-many-wrong-passwords test is the same timing case as above. The menu test now also covers *My menu*.
+- The worker sent the summary to the local mail catcher ("9 things wait for you": applications, documents, payments to send, with the brand's date).
+- Walkthrough at 800 px and phone width: the summary card (turned on, saved, then off again), *My menu* (hid a page for one person only, then put back), System health versions (tracker and API show theirs), the two payment switches, the partners list filtered on "YouTube" with the new column; partner Mara Master at phone width in English and Spanish (the new email choice, on by default). Local settings, languages and her language were put back.
+
+**Open**
+
+- The summary counts but does not list items, has one hour a day and is in English. Text answers are not filtered. Sale emails go only to active partners. HSTS to check with `curl -sI` once released. Not pushed.
+
 ## 2026-12-30: Easier to find your way (built locally, not yet released)
 
 The second batch of the improvements list (OPEN-ITEMS 6.68; closes 4.105).

@@ -1,17 +1,28 @@
 'use client';
 
-import { BellRing, ChevronsUpDown, Eye, EyeOff, LogOut, Settings, ShieldCheck } from 'lucide-react';
+import {
+  BellRing,
+  ChevronsUpDown,
+  Eye,
+  EyeOff,
+  LayoutList,
+  LogOut,
+  Settings,
+  ShieldCheck,
+} from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { CommandMenu } from '@/components/admin/command-menu';
+import { StaffMenuChoices } from '@/components/admin/staff-menu-card';
 import { AppsProvider, HelpButton } from '@/components/apps/portal-apps';
 import { AdminBrandSwitch } from '@/components/brand/brand-switch';
 import { BrandMark } from '@/components/brand/logo';
 import { NotificationBell } from '@/components/notification-bell';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,7 +51,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { adminPagePermission } from '@/lib/admin-access';
 import { NAV_GROUPS, STAFF_MENU_EVENT } from '@/lib/admin-nav';
 
-/** The pages the owner hid from the menu (6.68) */
+/** The pages hidden from this person's menu: the owner's choice for everyone and their own (6.68, 6.69) */
 function useHiddenPages() {
   const [hidden, setHidden] = useState<string[]>([]);
   useEffect(() => {
@@ -77,6 +88,7 @@ function AdminSidebar({ hidden }: { hidden: readonly string[] }) {
   const { user, logout } = useAuth();
   const canOpen = useCanOpen();
   const [showHidden, setShowHidden] = useState(false);
+  const [myMenu, setMyMenu] = useState(false);
   const hiddenHere = hidden.filter((u) => canOpen(u));
 
   const isActive = (url: string) => {
@@ -195,6 +207,10 @@ function AdminSidebar({ hidden }: { hidden: readonly string[] }) {
                   <BellRing className="mr-2 h-4 w-4" />
                   Notifications
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setMyMenu(true)}>
+                  <LayoutList className="mr-2 h-4 w-4" />
+                  My menu
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => logout()} className="text-destructive">
                   <LogOut className="mr-2 h-4 w-4" />
@@ -207,6 +223,18 @@ function AdminSidebar({ hidden }: { hidden: readonly string[] }) {
       </SidebarFooter>
 
       <SidebarRail />
+      <Dialog open={myMenu} onOpenChange={setMyMenu}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>My menu</DialogTitle>
+            <DialogDescription>
+              Untick the pages you do not use; only your own menu changes. They still open from their link and
+              from the search (Ctrl+K).
+            </DialogDescription>
+          </DialogHeader>
+          {myMenu && <StaffMenuChoices scope="mine" canOpen={canOpen} onSaved={() => setMyMenu(false)} />}
+        </DialogContent>
+      </Dialog>
     </Sidebar>
   );
 }

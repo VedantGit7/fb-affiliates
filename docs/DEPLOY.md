@@ -116,6 +116,7 @@ All on/off: refused when not `on`, `off` or empty (a value such as `false` would
 | `FRIEND_REWARDS` | worker | Refer a friend: settles rewards after the waiting time and sends their codes |
 | `TASK_REMINDERS` | worker | Emails partner-task reminders |
 | `INVITE_REMINDERS` | worker | Reminds invited partners before their link stops working (when: Partners → Invited) |
+| `STAFF_DIGESTS` | worker | Emails each staff member who turned it on their daily summary (when: their Notifications page) |
 | `WEBHOOKS` | worker | Sends outgoing webhooks |
 | `WEB_PUSH` | worker | Sends web pushes for new notifications |
 | `BROADCASTS` | worker | Sends partner news |

@@ -66,6 +66,30 @@ describe('the staff menu', () => {
     }
     expect((await put(owner, [])).body.hidden).toEqual([]);
   });
+
+  it('lets each staff member hide pages from their own menu only (6.69)', async () => {
+    await put(owner, ['/admin/loyalty']);
+    const mine = await manager.client.request('/api/admin/menu', {
+      method: 'PUT',
+      json: { mine: ['/admin/reports', '/admin/loyalty'] },
+    });
+    expect(mine.status).toBe(200);
+    expect(mine.body).toMatchObject({
+      programme: ['/admin/loyalty'],
+      mine: ['/admin/loyalty', '/admin/reports'],
+      canManage: false,
+    });
+    expect(mine.body.hidden).toEqual(['/admin/loyalty', '/admin/reports']);
+    // The owner's menu is unchanged, and no audit entry is written for a personal menu
+    const own = await owner.client.request('/api/admin/menu');
+    expect(own.body).toMatchObject({ programme: ['/admin/loyalty'], mine: [], hidden: ['/admin/loyalty'] });
+    for (const bad of [{ mine: ['/admin'] }, { mine: 'x' }, { mine: [], hidden: [] }]) {
+      const r = await manager.client.request('/api/admin/menu', { method: 'PUT', json: bad });
+      expect(r.status, JSON.stringify(bad)).toBe(400);
+    }
+    await manager.client.request('/api/admin/menu', { method: 'PUT', json: { mine: [] } });
+    await put(owner, []);
+  });
 });
 
 describe("the owner's first steps", () => {

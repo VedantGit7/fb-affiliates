@@ -16,18 +16,24 @@ export const BEAT_SECONDS = 30;
 export const instanceId = (env: Record<string, string | undefined> = process.env) =>
   (env.INSTANCE_ID?.trim() || hostname() || 'server').slice(0, 90);
 
+/** The commit the program's image was built from (CI passes GIT_SHA as APP_VERSION); null locally */
+export const appVersion = (env: Record<string, string | undefined> = process.env) =>
+  env.APP_VERSION?.trim().slice(0, 64) || null;
+
 export async function beat(
   prisma: PrismaClient,
   name: ServiceName,
-  opts: { instance?: string; startedAt: Date; now?: Date; stopped?: boolean },
+  opts: { instance?: string; startedAt: Date; now?: Date; stopped?: boolean; version?: string | null },
 ) {
   const instance = opts.instance ?? instanceId();
   const key = `service:${name}:${instance}`.slice(0, 160);
+  const version = opts.version === undefined ? appVersion() : opts.version;
   const data = {
     startedAt: opts.startedAt,
     lastAt: opts.now ?? new Date(),
     everySeconds: BEAT_SECONDS,
-    info: opts.stopped ? { stopped: true } : {},
+    // Each program says which version it runs (6.69), so System health shows all of them
+    info: { ...(opts.stopped ? { stopped: true } : {}), ...(version ? { version } : {}) },
   };
   await prisma.systemHeartbeat.upsert({
     where: { key },
@@ -103,6 +109,7 @@ export const JOBS = {
   trades: 'Convert trades waiting for a rate',
   task_reminders: 'Send task reminders',
   invite_reminders: 'Remind invited partners before their link stops working',
+  staff_digests: 'Email staff their daily summary',
   exchange_rates: 'Fetch exchange rates',
   partner_domains: 'Check partners’ own domains',
   cleanup: 'Delete old counters and logs',

@@ -18,6 +18,7 @@ import { STAGE_PERMISSION } from '@fb/shared/approval-stages';
 import { type NextRequest, NextResponse } from 'next/server';
 import { inScope, visibleAffiliateIds } from '@/lib/access';
 import { logAuditAction } from '@/lib/audit';
+import { SEND_NOW, sendApproved, sendsOnApproval } from '@/lib/auto-send';
 import { notifyPayment } from '@/lib/notify';
 import { paymentErrorResponse, paymentInclude, presentPayment, reviewSchema } from '@/lib/payments';
 import { requirePermission, staffContext } from '@/lib/permissions';
@@ -145,6 +146,11 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     objectId: id,
     payload: { ...a, ...result },
   });
+  // Payment settings → Send on approval (6.69)
+  if (a.action === 'approve' && (await sendsOnApproval(request))) {
+    const sent = await sendApproved(request, id, by, { left: SEND_NOW });
+    if (sent) result.sent = sent;
+  }
   const p = await prisma.payment.findUniqueOrThrow({ where: { id }, include: paymentInclude });
   // The partner hears when a payment is held (by staff, or approved to a new payout account)
   if (p.status === 'ON_HOLD' && (a.action === 'hold' || a.action === 'approve'))

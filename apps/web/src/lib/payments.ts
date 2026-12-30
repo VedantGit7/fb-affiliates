@@ -125,7 +125,14 @@ export const paymentSettingsSchema = z
     paymentCycleWeekday: z.number().int().min(1).max(7).optional(),
     payoutAccountHoldHours: z.number().int().min(0).max(720).optional(),
     approvalSettings: z
-      .object({ risk: stageSettingSchema, marketing: stageSettingSchema, separateStaff: z.boolean() })
+      .object({
+        risk: stageSettingSchema,
+        marketing: stageSettingSchema,
+        separateStaff: z.boolean(),
+        // Left out: kept as they are (6.69)
+        autoSend: z.boolean().optional(),
+        confirmApprove: z.boolean().optional(),
+      })
       .strict()
       .optional(),
     paymentRequests: z.boolean().optional(),

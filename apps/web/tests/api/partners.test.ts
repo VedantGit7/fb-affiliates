@@ -76,6 +76,77 @@ describe('partners grid (ADM-1)', () => {
   it('refuses a bad filter', async () => {
     expect((await admin.client.request('/api/admin/affiliates?status=BOGUS')).status).toBe(400);
   });
+
+  it('shows, filters on and exports sign-up answers (6.69, 4.56)', async () => {
+    const [yes, multi] = await Promise.all([
+      prisma.applicationQuestion.create({ data: { label: `Trades crypto ${run}?`, kind: 'YES_NO' } }),
+      prisma.applicationQuestion.create({
+        data: { label: `Markets ${run}`, kind: 'MULTI_SELECT', options: ['Forex', 'Indices'] },
+      }),
+    ]);
+    try {
+      const [a, b] = await Promise.all([partner(), partner()]);
+      await prisma.affiliate.update({
+        where: { id: a.affiliate.id },
+        data: {
+          trafficSources: ['YouTube', 'Paid ads'],
+          applicationAnswers: [
+            { questionId: yes.id, label: yes.label, value: 'Yes' },
+            { questionId: multi.id, label: multi.label, value: ['Forex', 'Indices'] },
+          ],
+        },
+      });
+      await prisma.affiliate.update({
+        where: { id: b.affiliate.id },
+        data: {
+          trafficSources: ['YouTube'],
+          applicationAnswers: [{ questionId: yes.id, label: yes.label, value: 'No' }],
+        },
+      });
+      const ids = async (answer: string) =>
+        (
+          await admin.client.request(`/api/admin/affiliates?tag=${tag}&answer=${encodeURIComponent(answer)}`)
+        ).body.rows
+          .map((r: { id: string }) => r.id)
+          .filter((id: string) => [a.affiliate.id, b.affiliate.id].includes(id))
+          .sort();
+      expect(await ids(`q:${yes.id}:Yes`)).toEqual([a.affiliate.id]);
+      expect(await ids(`q:${multi.id}:Indices`)).toEqual([a.affiliate.id]);
+      expect(await ids('traffic:YouTube')).toEqual([a.affiliate.id, b.affiliate.id].sort());
+      expect(await ids('traffic:Paid ads')).toEqual([a.affiliate.id]);
+      expect(await ids('nonsense')).toEqual([]);
+
+      const list = await admin.client.request(`/api/admin/affiliates?q=${encodeURIComponent(a.email)}`);
+      expect(list.body.rows[0].signup).toMatchObject({
+        trafficSources: ['YouTube', 'Paid ads'],
+        answers: [
+          { questionId: yes.id, value: 'Yes' },
+          { questionId: multi.id, value: 'Forex; Indices' },
+        ],
+      });
+      // The choices to filter on: the traffic sources and both questions
+      const labels = (list.body.answers as { label: string }[]).map((f) => f.label);
+      expect(labels).toEqual(expect.arrayContaining([yes.label, multi.label]));
+      expect(
+        (list.body.answers as { options: { value: string }[] }[]).flatMap((f) =>
+          f.options.map((o) => o.value),
+        ),
+      ).toEqual(expect.arrayContaining([`q:${yes.id}:No`, 'traffic:YouTube']));
+
+      const csv = String(
+        (await admin.client.request(`/api/admin/affiliates?q=${encodeURIComponent(a.email)}&format=csv`))
+          .body,
+      );
+      const [head, row] = csv.trim().split(/\r?\n/);
+      expect(head).toContain('Where your traffic comes from');
+      expect(head).toContain(yes.label);
+      expect(head).toContain(multi.label);
+      expect(row).toContain('YouTube; Paid ads');
+      expect(row).toContain('Forex; Indices');
+    } finally {
+      await prisma.applicationQuestion.deleteMany({ where: { id: { in: [yes.id, multi.id] } } });
+    }
+  });
 });
 
 describe('statuses (ADM-2)', () => {

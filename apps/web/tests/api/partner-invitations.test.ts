@@ -382,13 +382,18 @@ describe('sub-affiliates in bulk (partner import with a master column)', () => {
   it('checks and imports subs under a partner here or one higher up in the file, and undoes them', async () => {
     const master = await createTestUser({ role: 'AFFILIATE', status: 'ACTIVE', prefix: 'bulk-master' });
     const code = `TOP${run.toUpperCase()}`;
+    // A plan column too (6.69): by name, any case
+    const plan = await prisma.commissionPlan.create({
+      data: { name: `Imported plan ${run}`, type: 'CPA', cpaCents: 100 },
+    });
     const csv = [
-      'email,name,referral_code,country,master,phone,company',
-      `top@inv-${run}.test,Top New,${code},AE,${master.affiliate!.referralCode},+971 50 111 2233,Top Co`,
-      `low@inv-${run}.test,Low New,,AE,${code.toLowerCase()},,`,
-      `self@inv-${run}.test,Self Master,SELF${run},AE,SELF${run},,`,
-      `bad@inv-${run}.test,Bad Phone,,AE,,12345,`,
-      `none@inv-${run}.test,No Master,,AE,NOPE${run},,`,
+      'email,name,referral_code,country,master,phone,company,plan',
+      `top@inv-${run}.test,Top New,${code},AE,${master.affiliate!.referralCode},+971 50 111 2233,Top Co,imported PLAN ${run}`,
+      `low@inv-${run}.test,Low New,,AE,${code.toLowerCase()},,,`,
+      `self@inv-${run}.test,Self Master,SELF${run},AE,SELF${run},,,`,
+      `bad@inv-${run}.test,Bad Phone,,AE,,12345,,`,
+      `none@inv-${run}.test,No Master,,AE,NOPE${run},,,`,
+      `noplan@inv-${run}.test,No Plan,,AE,,,,No such plan ${run}`,
     ].join('\n');
     const send = async (dryRun: boolean) => {
       const r = await admin.client.request('/api/admin/data/imports', {
@@ -398,13 +403,14 @@ describe('sub-affiliates in bulk (partner import with a master column)', () => {
       return r;
     };
     const check = await send(true);
-    expect(check.body.report.counts).toMatchObject({ created: 2, failed: 3 });
+    expect(check.body.report.counts).toMatchObject({ created: 2, failed: 4 });
     expect(await prisma.user.count({ where: { email: { endsWith: `@inv-${run}.test` } } })).toBe(0);
 
     const done = await send(false);
     expect(done.status).toBe(201);
-    expect(done.body.report.counts).toMatchObject({ created: 2, failed: 3 });
+    expect(done.body.report.counts).toMatchObject({ created: 2, failed: 4 });
     const messages = (done.body.report.errors as { message: string }[]).map((e) => e.message).join(' | ');
+    expect(messages).toMatch(/no active plan "No such plan/);
     expect(messages).toMatch(/own master/);
     expect(messages).toMatch(/phone/);
     expect(messages).toMatch(/no partner with code or email/);
@@ -418,6 +424,10 @@ describe('sub-affiliates in bulk (partner import with a master column)', () => {
       companyName: 'Top Co',
     });
     expect(low.masterId).toBe(top.id);
+    // Top has the plan of their own from now; Low keeps the usual plan
+    expect(
+      await prisma.planAssignment.findMany({ where: { affiliateId: { in: [top.id, low.id] } } }),
+    ).toEqual([expect.objectContaining({ affiliateId: top.id, planId: plan.id, effectiveTo: null })]);
     // Two levels below the master in the tree
     expect(
       await prisma.affiliateTree.findUnique({
@@ -435,5 +445,7 @@ describe('sub-affiliates in bulk (partner import with a master column)', () => {
     expect(undo.status).toBe(200);
     expect(undo.body.result).toMatchObject({ removed: 2, kept: [] });
     expect(await prisma.affiliate.count({ where: { id: { in: [top.id, low.id] } } })).toBe(0);
+    expect(await prisma.planAssignment.count({ where: { planId: plan.id } })).toBe(0);
+    await prisma.commissionPlan.delete({ where: { id: plan.id } });
   });
 });

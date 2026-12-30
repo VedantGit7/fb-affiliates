@@ -38,12 +38,21 @@ export interface ApprovalSettings {
   marketing: StageSetting;
   /** A staff member signs at most one stage of a payment, finance approval included */
   separateStaff: boolean;
+  /**
+   * Approving a payment also sends it through its method's payout provider (6.69), when the person
+   * approving may send payments (payouts.execute); parts without a provider wait as before
+   */
+  autoSend: boolean;
+  /** The back office asks "Approve N payments of …?" before approving (6.69) */
+  confirmApprove: boolean;
 }
 
 export const DEFAULT_APPROVAL_SETTINGS: ApprovalSettings = {
   risk: { enabled: false, riskLevels: [] },
   marketing: { enabled: false, riskLevels: [] },
   separateStaff: false,
+  autoSend: false,
+  confirmApprove: true,
 };
 
 function readStage(v: unknown): StageSetting {
@@ -60,6 +69,8 @@ export function readApprovalSettings(value: unknown): ApprovalSettings {
     risk: readStage(o.risk),
     marketing: readStage(o.marketing),
     separateStaff: o.separateStaff === true,
+    autoSend: o.autoSend === true,
+    confirmApprove: o.confirmApprove !== false,
   };
 }
 
