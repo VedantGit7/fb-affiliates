@@ -5,6 +5,18 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-30: Staying signed in after closing the browser
+
+Funded Beyond had to sign in again after every closed tab or browser, on several computers. **Found:** the sign-in itself was kept: production's sessions table holds every staff sign-in since 12-28, each valid for 7 days, and a probe in a real Chrome (local, also with production's secure `__Secure-` cookies) showed a 7-day cookie after the password, after the two-step code and after browsing, still signed in after a simulated restart. But `/` always sent people to `/login`, and the sign-in page always showed the form, without looking at the session; so opening the site looked like being signed out. (A first reading that blamed the browser was wrong: the sessions table's last-used time only moves when a session is renewed, once a day.)
+
+**Built:** `lib/signed-in-home.ts`: when the session is valid and the account active, `/` and `/login` send the person to their home, or to the `next` page when it is in their own area (`landingFor` in `lib/safe-next.ts`; another area would refuse them and send them back to sign-in, a loop). The form still shows for an account that is not active and for staff away from the approved addresses (`/login?refused=address`). The client form moved to `app/login/login-form.tsx` unchanged; `app/login/page.tsx` is now the server check in front of it.
+
+**Checked:** unit tests for `landingFor` (web units 959); new e2e `stay-signed-in.spec.ts` (a partner through the page, then a restart: `/`, `/login`, `/login?next=/affiliate/subs` and `/login?next=/admin` land in the portal; suspended, the form shows; staff through the page with a two-step code, then a restart: `/` and `/login?next=/admin/partners` land in the back office) with `auth.spec` and `access.spec`: 8/8. Typecheck and Biome clean. In the pane, `localhost:3100/` took a partner signed in two days earlier straight to the portal.
+
+**Still open:** release (push, CI, staging, production `IMAGE_TAG`), OPEN-ITEMS 6.63.
+
+---
+
 ## 2026-12-28: Sub approval and partner splits in production
 
 Funded Beyond said to release. From Coolify's terminal on production's `backup` container: `backup.sh now` (full copy `20261228T181648Z`, readable copy and files, 25.3 MB, copied away to B2, 9 s) and the restore point `before-56e741d`. Then `IMAGE_TAG` set from `c37495e…` to `56e741de2ad46d10bb1a5f259d82509713895586` and Redeploy (about 1.5 min, finished); every container is new, `migrate` exited before the programs started, and `_prisma_migrations` lists `0057_sub_approval_by_master` and `0058_master_splits` as finished. The three `/health` addresses answer 200 (`{"ok":true,"db":"up"}`). Not checked signed in on production (the pane had no production sign-in). Undo: `IMAGE_TAG` back to `c37495e…` and Redeploy (both migrations only add, and the old commit runs with them), or restore to `name:before-56e741d`.
