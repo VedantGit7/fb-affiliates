@@ -5,6 +5,15 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-31: Production at 5350004 (6.67 to 6.69)
+
+With Funded Beyond's yes, production moved from `e50798d` to `5350004`.
+
+- Before: `backup.sh now` made the full copy and the readable copy of the database and the copy of the files on the server, then **failed to copy them away**: Backblaze B2 answered *Access Denied* when the backup tool opened its settings file in `fb-affiliates-production-backups`. System health already showed the full copy away failing since 2026-12-30 about 11:49 UTC; the 15-minute copy of changes still goes there. The restore point `before-5350004` was then made on its own. Logged as OPEN-ITEMS 1.57 for Funded Beyond (the key is theirs to check).
+- `IMAGE_TAG` set to `5350004…` in Coolify (checked after a reload: the new value, not the old one), then Redeploy. The new web app answered within about 70 seconds.
+- After: the three health addresses answer; System health shows web, tracker, API and worker at `5350004` (migrations 0060 to 0063 ran); the only item not OK is the full copy away. HSTS: `curl -sI https://affiliates.fundedbeyond.com/login` shows `strict-transport-security: max-age=63072000; includeSubDomains` (closes the last check of 6.58 and 6.67).
+- Read-only look as staff in Chrome: the daily summary card (off), the partners list with the sign-up answer filter, Payment settings with *Ask before approving* on and *Send on approval* off. Nothing saved, nothing sent.
+
 ## 2026-12-31: Quick wins, easier navigation and staff and partner improvements on staging
 
 Pushed the 6.67, 6.68 and 6.69 commits and put staging on `5350004`.
