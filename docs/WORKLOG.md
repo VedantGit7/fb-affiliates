@@ -5,6 +5,16 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-30: Dubai first and the Invited tab on staging
+
+Pushed `268e0ec..e08ffa0` (6.64, 6.65, 6.66 and the docs). The first CI run (`9e872f7`) failed in `back-office.spec.ts`: Partners opened on *Invited* without a tab in the address; fixed in `e08ffa0` (see below), and its CI run passed (check, integration, images; in the image job one sign-in limit test had flaked once and passed on retry). Staging redeployed by hand in Coolify at `e08ffa0`; migration 0059 applied (the partner settings answer with 72 hours and AE).
+
+**Checked on staging (nothing saved or sent):** Partners opens on Active; the *Invited* tab lists the three partners added on 2026-12-28, each with "No working link" (their old one-hour links), and shows the settings card; *Add a partner* starts at AE +971 with "50 123 4567" and has the new fields. *Send again* was not pressed, as it would email real addresses. The browser pane refuses service workers on staging and production alike (CI's install test passes in Chrome).
+
+**Still open:** production (backup and restore point first, then `IMAGE_TAG` to `e08ffa0…` and Redeploy; migration 0059 runs), OPEN-ITEMS 6.66.
+
+---
+
 ## 2026-12-30: Dubai first, the add form's other details, and the Invited tab
 
 Funded Beyond asked for phone fields to start at Dubai's code and example, for all eight suggested improvements to the add forms, and for an *Invited* tab on Partners.
