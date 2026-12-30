@@ -17,9 +17,9 @@ Pushed `268e0ec..e08ffa0` (6.64, 6.65, 6.66 and the docs). The first CI run (`9e
 
 **Found there and fixed locally (not yet released):** when no earlier invitation is on record, the banner read "Invited, no password yet. the link no longer works." with a small *t*; the second sentence now starts with a capital (`invitation-banner.tsx`).
 
-**Banner fix released to staging:** pushed `1a065b7..e50798d` (CI passed: check, integration, images), staging redeployed at `e50798d`; an invited partner's page there reads "Invited, no password yet. The link no longer works." Production stays at `e08ffa0` (wording only; it goes with the next production release).
+**Banner fix released to staging:** pushed `1a065b7..e50798d` (CI passed: check, integration, images), staging redeployed at `e50798d`; an invited partner's page there reads "Invited, no password yet. The link no longer works." **Banner fix in production, same day:** full copy `20261230T114903Z` (128.1 MB, copied away) and restore point `before-e50798d`; `IMAGE_TAG` set to `e50798d…` (checked after a reload) and Redeploy (1 min 24 s, no errors; no migration). The three health addresses answer 200; in Chrome, Partners opens on Active and an invited partner's banner reads "The link no longer works." Rollback: `IMAGE_TAG` back to `e08ffa0…`.
 
-**Still open:** the three invited partners on production have no working link ("Send again" emails them; Funded Beyond's call); the banner fix in production with the next release.
+**Still open:** the three invited partners on production have no working link ("Send again" emails them; Funded Beyond's call).
 
 ---
 
