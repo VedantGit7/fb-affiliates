@@ -494,6 +494,7 @@ function PartnerDetail() {
             currency={detail.balance.currency}
             active={tab === 'subs'}
             canManage={can('affiliates.manage')}
+            canAssignPlan={can('plans.manage')}
           />
         </TabsContent>
         <TabsContent value="risk">

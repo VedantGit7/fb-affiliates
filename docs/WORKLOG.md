@@ -5,6 +5,18 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-30: Phone and plan in the add forms; the binary Under list
+
+Funded Beyond asked for the binary card's typed *Place … under* code to use the partner list too, and for *Add partner* to take a phone number with its country code and an optional commission plan.
+
+**Built:** *Add a partner* and *Add a sub-affiliate* are now one form, `components/admin/add-partner-dialog.tsx` (`mode: 'partner' | 'sub'`; the page's own add-partner form is gone). **Phone** (optional): `components/admin/phone-field.tsx`, a searchable country-code list (country name, ISO code, or "+91" / "91") next to the number; it starts from the browser's country; the form shows "Saved as +…" before saving, or what is wrong. `@fb/shared/countries` gained `callingCode`, `searchPhoneCountries` and `phoneFromParts` (the national 0 dropped except where the country keeps it, as in Italy; a number typed with its own + or 00 wins); calling codes for 244 countries. **Commission plan** (optional): shown to staff with `plans.manage`; the active plans of the brand, "The programme’s usual plan" by default; the server checks the right and that the plan is active, then assigns it to the new partner from now in the same transaction as the account (audited with the phone). **Binary:** *Under* is the partner picker (the partner left out of their own list); the binary route now refuses a parent outside the staff member's data scope (404, as an unknown code).
+
+**Checked:** `countries.test.ts` (3 new: codes, search, building the number; shared 471); `add-sub.test.ts` (phone and plan saved and assigned from now, audit, a bad phone or an archived or unknown plan refused with nothing made, both optional; binary placement under a partner out of scope refused); the whole API suite 630 passed, 6 skipped (12 needed the local API service, which was not running at first; they passed once it ran); web units 961; e2e `add-sub.spec.ts` (new: Add partner with "+44" picked, a too-short number refused, "07946 000000" saved as +447946000000, a plan picked), `network.spec.ts` (binary through the list), `subs.spec.ts`, `leftovers.spec.ts` (Add partner by invitation): 8/8; typecheck and Biome clean; `next build`. In the pane as staff at 800 px: Add partner with India +91 picked from the browser, "098765 43210" shown as +919876543210, plan *Default: 15%* chosen; the new partner's Plans & campaigns shows the plan "assigned to this partner"; their binary card placed them left of Mara through the list. At 375 px the sub form is one column and the code list searches ("spain" → Spain +34).
+
+**Still open:** release (push, CI, staging, production with a backup first), OPEN-ITEMS 6.64 and 6.65.
+
+---
+
 ## 2026-12-30: Staff add sub-affiliates under a master
 
 Funded Beyond asked for *Add sub-affiliate* next to *Add partner*: the same name and email, plus a *Select master* list of all partners with a search box. Their answers to the plan: every partner in the list whatever their status, the master told in the portal (no email), and both extras (an *Add a sub* button on a partner's Sub-affiliates tab with that partner chosen, and *Change master* using the same list instead of a typed code).

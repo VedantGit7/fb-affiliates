@@ -800,7 +800,11 @@ only partners within your data scope). The new partner is active at once, gets t
 choose a password, sits under the master from that moment (binary tree too when the programme
 places new subs there), and the master gets a notice in their portal (no email). Someone who
 already has an account is refused: move them with *Change master* on their own Sub-affiliates tab
-instead, which uses the same searchable list. No migration.
+instead, which uses the same searchable list. Both *Add partner* and *Add sub-affiliate* take an
+optional **phone** (pick the country code, then type the number as dialled at home; the form shows
+the number it will save) and an optional **commission plan** of their own from now (only for staff
+who may manage plans; without one, the plan for their group, country or the programme applies).
+The binary card's *Under* field picks from the same partner list. No migration.
 
 **How to undo it**
 

@@ -11,6 +11,7 @@ import { type Browser, expect, type Page, test } from '@playwright/test';
 import { cleanup, createTestUser, prisma } from '../helpers/db';
 import { BASE_URL, testIp } from '../helpers/env';
 import { secretFromOtpauthUri, totp } from '../helpers/totp';
+import { pickPartner } from '../helpers/ui';
 
 const run = randomBytes(3).toString('hex');
 const planName = `E2E Binary ${run}`;
@@ -166,7 +167,7 @@ test('staff set a split, place partners in the binary tree and make a binary pla
 
   // Binary: the sub on the master's left
   await expect(page.getByTestId('binary-placed')).toContainText('Not in the binary tree');
-  await page.getByLabel('Under (referral code)').fill(master.affiliate.referralCode);
+  await pickPartner(page, 'Under', master.affiliate.referralCode, master.affiliate.referralCode);
   await page.getByRole('button', { name: 'Place', exact: true }).click();
   await expect(page.getByTestId('binary-placed')).toContainText(`Left of ${master.affiliate.referralCode}`);
   await shot(page, 'staff-split-binary');
@@ -174,7 +175,7 @@ test('staff set a split, place partners in the binary tree and make a binary pla
   // Another partner on the master's right, from their own profile
   await page.goto(`${BASE_URL}/admin/partners/${other.affiliate.id}`);
   await page.getByRole('tab', { name: 'Sub-affiliates' }).click();
-  await page.getByLabel('Under (referral code)').fill(master.affiliate.referralCode);
+  await pickPartner(page, 'Under', master.affiliate.referralCode, master.affiliate.referralCode);
   await page.getByRole('combobox', { name: 'Side' }).click();
   await page.getByRole('option', { name: 'Right' }).click();
   await page.getByRole('button', { name: 'Place', exact: true }).click();

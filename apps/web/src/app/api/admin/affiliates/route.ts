@@ -1,7 +1,7 @@
 import type { Prisma } from '@fb/db';
 import { autoPlaceBinary, setMaster, TreeError } from '@fb/engine';
 import { STATE_LABEL } from '@fb/shared/compliance';
-import { PARTNER_STATUS_LABELS } from '@fb/shared/partners';
+import { normalisePhone, PARTNER_STATUS_LABELS } from '@fb/shared/partners';
 import { logger } from '@fb/telemetry/log';
 import { type NextRequest, NextResponse } from 'next/server';
 import { inScope, visibleAffiliateIds } from '@/lib/access';
@@ -148,6 +148,7 @@ export async function GET(request: NextRequest) {
  * "temporary password shown once"). With `masterId` they are added as a sub-affiliate under that
  * partner in the same step, as if they had joined through the master's sub link (placed in the
  * binary tree too when the programme does that), and the master gets a notice in their portal.
+ * Optional: `phone` in international form, and `planId`, a plan of their own from now (plans.manage).
  */
 export async function POST(request: NextRequest) {
   const denied = requirePermission(request, 'affiliates.manage');
@@ -158,8 +159,26 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: 'Validation failed', details: parsed.error.issues }, { status: 400 });
   }
-  const { name, masterId } = parsed.data;
+  const { name, masterId, planId } = parsed.data;
   const email = parsed.data.email.toLowerCase().trim();
+  const phone = parsed.data.phone ? normalisePhone(parsed.data.phone) : null;
+  if (parsed.data.phone && !phone)
+    return NextResponse.json(
+      { error: 'Enter the phone number with its country code, for example +44 7946 000000' },
+      { status: 400 },
+    );
+  // A plan of their own needs the right to assign plans, and an active plan of this brand
+  if (planId) {
+    const cannot = requirePermission(request, 'plans.manage');
+    if (cannot) return cannot;
+  }
+  const plan = planId
+    ? await prisma.commissionPlan.findFirst({
+        where: { id: planId, brandId: brandNow(), status: 'ACTIVE' },
+        select: { id: true, name: true },
+      })
+    : null;
+  if (planId && !plan) return NextResponse.json({ error: 'Choose an active plan' }, { status: 400 });
   // A master the caller may see (their data scope), of this brand (the client is brand-scoped)
   const master = masterId
     ? await prisma.affiliate.findUnique({
@@ -203,8 +222,19 @@ export async function POST(request: NextRequest) {
         status: 'ACTIVE',
         approvedAt: new Date(),
         statusReason: 'Added by staff',
+        phone,
       },
     });
+    // A new partner has no plan of their own yet, so nothing to end first (see createPlanAssignment)
+    if (plan)
+      await tx.planAssignment.create({
+        data: {
+          planId: plan.id,
+          affiliateId: affiliate.id,
+          effectiveFrom: new Date(),
+          createdById: actor?.userId ?? null,
+        },
+      });
     if (master) {
       await setMaster(tx, {
         affiliateId: affiliate.id,
@@ -223,7 +253,12 @@ export async function POST(request: NextRequest) {
     action: 'partner.created',
     objectType: 'affiliate',
     objectId: affiliate.id,
-    payload: { email, ...(master && { master: master.id, masterCode: master.referralCode }) },
+    payload: {
+      email,
+      ...(phone && { phone }),
+      ...(plan && { plan: plan.id, planName: plan.name }),
+      ...(master && { master: master.id, masterCode: master.referralCode }),
+    },
   });
   if (master) await notifySubAddedByStaff(master.id, name);
 
@@ -237,6 +272,8 @@ export async function POST(request: NextRequest) {
       referralCode: affiliate.referralCode,
       createdAt: affiliate.createdAt,
       master: master?.referralCode ?? null,
+      phone,
+      plan,
     },
   };
   try {

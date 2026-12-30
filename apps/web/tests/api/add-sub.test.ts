@@ -1,7 +1,8 @@
 /**
  * Staff add a new person as a sub-affiliate under a master in one step (Partners → Add
  * sub-affiliate; a partner's Sub-affiliates tab → Add a sub), and the partner search behind the
- * master picker (/api/admin/affiliates/lookup).
+ * master picker (/api/admin/affiliates/lookup). Also the optional phone and plan of the add forms,
+ * and that binary placement keeps to the staff member's data scope.
  */
 import { DEFAULT_BRAND_ID } from '@fb/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -126,6 +127,72 @@ describe('adding a sub-affiliate under a master', () => {
   });
 });
 
+describe('phone and commission plan when staff add a partner', () => {
+  it('saves the phone and a plan of their own from now, and refuses a bad phone or an inactive plan', async () => {
+    const [plan, archived] = await Promise.all([
+      prisma.commissionPlan.create({ data: { name: `Add form ${Date.now()}`, type: 'CPA', cpaCents: 100 } }),
+      prisma.commissionPlan.create({
+        data: { name: `Add form old ${Date.now()}`, type: 'CPA', cpaCents: 100, status: 'ARCHIVED' },
+      }),
+    ]);
+    try {
+      const email = uniqueEmail('staff-phone-plan');
+      const res = await admin.client.request('/api/admin/affiliates', {
+        json: { name: 'Pia Phone', email, phone: '+44 7946 000000', planId: plan.id, masterId: idOf(master) },
+      });
+      expect(res.status).toBe(201);
+      trackUser(res.body.affiliate.userId);
+      expect(res.body.affiliate).toMatchObject({
+        phone: '+447946000000',
+        plan: { id: plan.id, name: plan.name },
+      });
+      const made = await prisma.affiliate.findUniqueOrThrow({
+        where: { id: res.body.affiliate.id },
+        include: { planAssignments: true },
+      });
+      expect(made.phone).toBe('+447946000000');
+      expect(made.planAssignments).toHaveLength(1);
+      expect(made.planAssignments[0]).toMatchObject({
+        planId: plan.id,
+        effectiveTo: null,
+        appliesToExisting: false,
+        createdById: admin.user.id,
+      });
+      expect(made.planAssignments[0].effectiveFrom.getTime()).toBeLessThanOrEqual(Date.now());
+      const audit = await prisma.auditLog.findFirst({
+        where: { action: 'partner.created', objectId: made.id },
+      });
+      expect(audit?.payload).toMatchObject({ phone: '+447946000000', plan: plan.id });
+
+      // Not a phone number, or not an active plan: refused and nothing is made
+      for (const extra of [
+        { phone: '12345' },
+        { phone: 'call me' },
+        { planId: archived.id },
+        { planId: 'nope' },
+      ]) {
+        const bad = uniqueEmail('staff-bad-extra');
+        const r = await admin.client.request('/api/admin/affiliates', {
+          json: { name: 'Not Made', email: bad, ...extra },
+        });
+        expect(r.status).toBe(400);
+        expect(await prisma.user.count({ where: { email: bad } })).toBe(0);
+      }
+      // Both are optional
+      const plain = await admin.client.request('/api/admin/affiliates', {
+        json: { name: 'No Extras', email: uniqueEmail('staff-no-extras') },
+      });
+      expect(plain.status).toBe(201);
+      trackUser(plain.body.affiliate.userId);
+      expect(plain.body.affiliate).toMatchObject({ phone: null, plan: null });
+      expect(await prisma.planAssignment.count({ where: { affiliateId: plain.body.affiliate.id } })).toBe(0);
+    } finally {
+      await prisma.planAssignment.deleteMany({ where: { planId: { in: [plan.id, archived.id] } } });
+      await prisma.commissionPlan.deleteMany({ where: { id: { in: [plan.id, archived.id] } } });
+    }
+  });
+});
+
 describe('the partner search behind the master picker', () => {
   it('finds partners of every status by name, email or code, and can leave one out', async () => {
     const p = await createTestUser({ role: 'AFFILIATE', status: 'SUSPENDED', prefix: 'picker-find' });
@@ -177,6 +244,14 @@ describe('the partner search behind the master picker', () => {
     });
     expect(refused.status).toBe(400);
     expect(await prisma.user.count({ where: { email } })).toBe(0);
+
+    // Binary placement: only under a partner in scope (the "Under" list shows only those)
+    const placeOut = await manager.client.request(`/api/admin/affiliates/${idOf(mine)}/binary`, {
+      method: 'PUT',
+      json: { parentCode: theirs.affiliate!.referralCode, side: 'LEFT' },
+    });
+    expect(placeOut.status).toBe(404);
+    expect(await prisma.binaryTree.count({ where: { descendantId: idOf(mine) } })).toBe(0);
   });
 
   it('is for staff only', async () => {

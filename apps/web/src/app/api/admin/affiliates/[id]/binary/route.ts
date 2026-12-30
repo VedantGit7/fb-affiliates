@@ -6,7 +6,7 @@
  */
 import { BinaryTreeError, binarySpot, placeBinary, removeFromBinary } from '@fb/engine';
 import { type NextRequest, NextResponse } from 'next/server';
-import { denyOutOfScope } from '@/lib/access';
+import { denyOutOfScope, inScope, visibleAffiliateIds } from '@/lib/access';
 import { logAuditAction } from '@/lib/audit';
 import { binaryInfo, binaryTreeBelow, placeInput } from '@/lib/network';
 import { requirePermission } from '@/lib/permissions';
@@ -54,11 +54,15 @@ export async function PUT(request: NextRequest, { params }: Ctx) {
     );
   const me = await prisma.affiliate.findUnique({ where: { id }, select: { brandId: true, masterId: true } });
   if (!me) return NextResponse.json({ error: 'Partner not found' }, { status: 404 });
-  const byCode = (code: string) =>
-    prisma.affiliate.findFirst({
+  // Only partners the caller may see (their data scope) can be placed under
+  const scope = await visibleAffiliateIds(request);
+  const byCode = async (code: string) => {
+    const found = await prisma.affiliate.findFirst({
       where: { brandId: me.brandId, referralCode: { equals: code, mode: 'insensitive' } },
       select: { id: true, referralCode: true },
     });
+    return found && inScope(scope, found.id) ? found : null;
+  };
   const body = parsed.data;
   try {
     const placed = await prisma.$transaction(async (tx) => {

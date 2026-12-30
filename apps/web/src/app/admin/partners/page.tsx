@@ -26,7 +26,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { AddSubDialog } from '@/components/admin/add-sub-dialog';
+import { AddPartnerDialog } from '@/components/admin/add-partner-dialog';
 import { MasterSplitsRow } from '@/components/admin/master-splits';
 import {
   PartnerStatusBadge,
@@ -189,8 +189,6 @@ function PartnersGrid() {
   } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [subOpen, setSubOpen] = useState(false);
-  const [newPartner, setNewPartner] = useState({ name: '', email: '' });
-  const [added, setAdded] = useState<{ email: string; warning?: string } | null>(null);
   const [tagDialog, setTagDialog] = useState<'addTag' | 'removeTag' | null>(null);
   const listTags = useList('partnerTags');
   const [tagValue, setTagValue] = useState('');
@@ -446,20 +444,6 @@ function PartnersGrid() {
       toast.success(v === 'OFF' ? 'New subs are not placed in the binary tree' : 'Binary placement saved');
     } catch (e) {
       toast.error((e as Error).message);
-    }
-  }
-
-  async function createPartner() {
-    setBusy(true);
-    try {
-      const r = await post('/api/admin/affiliates', { method: 'POST', body: JSON.stringify(newPartner) });
-      setAdded({ email: r.affiliate.email, warning: r.warning });
-      setNewPartner({ name: '', email: '' });
-      await load();
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -1349,84 +1333,20 @@ function PartnersGrid() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <AddPartnerDialog
+        mode="partner"
         open={createOpen}
-        onOpenChange={(o) => {
-          setCreateOpen(o);
-          if (!o) setAdded(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Add a partner</DialogTitle>
-            <DialogDescription>
-              The partner is active straight away and gets an email to choose their own password.
-            </DialogDescription>
-          </DialogHeader>
-          {added ? (
-            <div className="space-y-2 text-sm" role="status">
-              <p className="[overflow-wrap:anywhere]">
-                Partner added. An invitation to choose a password was sent to <strong>{added.email}</strong>.
-              </p>
-              {added.warning ? (
-                <p className="text-destructive">
-                  {added.warning}. They can use “Forgot password” on the sign-in page instead.
-                </p>
-              ) : (
-                <p className="text-muted-foreground">
-                  The link expires in 1 hour; after that they can use “Forgot password”.
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="grid gap-3">
-              <div className="grid gap-2">
-                <Label htmlFor="np-name">Name</Label>
-                <Input
-                  id="np-name"
-                  value={newPartner.name}
-                  onChange={(e) => setNewPartner((p) => ({ ...p, name: e.target.value }))}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="np-email">Email</Label>
-                <Input
-                  id="np-email"
-                  type="email"
-                  value={newPartner.email}
-                  onChange={(e) => setNewPartner((p) => ({ ...p, email: e.target.value }))}
-                />
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            {added ? (
-              <Button
-                onClick={() => {
-                  setCreateOpen(false);
-                  setAdded(null);
-                }}
-              >
-                Done
-              </Button>
-            ) : (
-              <>
-                <Button variant="outline" onClick={() => setCreateOpen(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  disabled={busy || !newPartner.name.trim() || !newPartner.email.trim()}
-                  onClick={createPartner}
-                >
-                  Add partner
-                </Button>
-              </>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <AddSubDialog open={subOpen} onOpenChange={setSubOpen} onAdded={() => void load()} />
+        onOpenChange={setCreateOpen}
+        canAssignPlan={can('plans.manage')}
+        onAdded={() => void load()}
+      />
+      <AddPartnerDialog
+        mode="sub"
+        open={subOpen}
+        onOpenChange={setSubOpen}
+        canAssignPlan={can('plans.manage')}
+        onAdded={() => void load()}
+      />
     </div>
   );
 }

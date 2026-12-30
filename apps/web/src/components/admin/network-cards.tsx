@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { HandBack } from '@/components/admin/master-splits';
+import { PartnerPicker, type PickedPartner } from '@/components/admin/partner-picker';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -316,7 +317,7 @@ export function BinaryCard({
   canManage: boolean;
 }) {
   const [data, setData] = useState<BinaryData | null>(null);
-  const [parentCode, setParentCode] = useState('');
+  const [parent, setParent] = useState<PickedPartner | null>(null);
   const [side, setSide] = useState<Side>('LEFT');
   const [busy, setBusy] = useState(false);
 
@@ -332,7 +333,7 @@ export function BinaryCard({
     try {
       setData(await call<BinaryData>(`/api/admin/affiliates/${id}/binary`, init));
       toast.success(done);
-      setParentCode('');
+      setParent(null);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -450,18 +451,20 @@ export function BinaryCard({
               Moves {referralCode} and everyone placed below them. Bonuses already paid stay; the next periods
               follow the new tree.
             </div>
-            <div className="grid gap-2 sm:grid-cols-[1fr_9rem_auto]">
-              <div className="space-y-1">
+            <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_9rem_auto]">
+              <div className="min-w-0 space-y-1">
                 <Label htmlFor="binary-parent" className="text-xs">
-                  Under (referral code)
+                  Under
                 </Label>
-                <Input
+                <PartnerPicker
                   id="binary-parent"
-                  value={parentCode}
-                  onChange={(e) => setParentCode(e.target.value)}
+                  value={parent}
+                  onChange={setParent}
+                  exclude={id}
+                  placeholder="Select a partner"
                 />
               </div>
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <Label className="text-xs">Side</Label>
                 <Select value={side} onValueChange={(v) => setSide(v as Side)}>
                   <SelectTrigger aria-label="Side">
@@ -476,10 +479,11 @@ export function BinaryCard({
               <div className="flex items-end">
                 <Button
                   size="sm"
-                  disabled={busy || !parentCode.trim()}
+                  disabled={busy || !parent}
                   onClick={() =>
+                    parent &&
                     send(
-                      { method: 'PUT', body: JSON.stringify({ parentCode: parentCode.trim(), side }) },
+                      { method: 'PUT', body: JSON.stringify({ parentCode: parent.referralCode, side }) },
                       'Placed',
                     )
                   }

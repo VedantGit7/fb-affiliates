@@ -6,4 +6,8 @@ export const affiliateCreateSchema = z.object({
   email: z.string().email('Invalid email address').max(254),
   /** Add them as a sub-affiliate under this partner (their master) */
   masterId: z.string().trim().min(1).max(40).optional(),
+  /** In international form (+ and the country code); checked with normalisePhone */
+  phone: z.string().trim().max(32).optional(),
+  /** A commission plan of their own, from now (needs plans.manage) */
+  planId: z.string().trim().min(1).max(40).optional(),
 });

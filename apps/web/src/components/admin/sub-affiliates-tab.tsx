@@ -4,7 +4,7 @@ import { Copy, Loader2, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { AddSubDialog } from '@/components/admin/add-sub-dialog';
+import { AddPartnerDialog } from '@/components/admin/add-partner-dialog';
 import { SplitChoicesCard } from '@/components/admin/master-splits';
 import { BinaryCard, SplitCard } from '@/components/admin/network-cards';
 import { PartnerPicker, type PickedPartner } from '@/components/admin/partner-picker';
@@ -55,6 +55,7 @@ export function SubAffiliatesTab({
   currency,
   active,
   canManage,
+  canAssignPlan = false,
 }: {
   id: string;
   referralCode: string;
@@ -64,6 +65,8 @@ export function SubAffiliatesTab({
   currency: string;
   active: boolean;
   canManage: boolean;
+  /** May give the new sub a plan (plans.manage) */
+  canAssignPlan?: boolean;
 }) {
   const tr = useT();
   const [range, setRange] = useState(defaultRange);
@@ -328,7 +331,16 @@ export function SubAffiliatesTab({
           )}
         </CardContent>
       </Card>
-      {canManage && <AddSubDialog open={addOpen} onOpenChange={setAddOpen} master={self} onAdded={load} />}
+      {canManage && (
+        <AddPartnerDialog
+          mode="sub"
+          open={addOpen}
+          onOpenChange={setAddOpen}
+          master={self}
+          canAssignPlan={canAssignPlan}
+          onAdded={load}
+        />
+      )}
     </div>
   );
 }

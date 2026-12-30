@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   COUNTRY_CODES,
+  callingCode,
   countryFromLocales,
   countryName,
   countryOptions,
   isCountry,
   normaliseCountry,
+  PHONE_COUNTRY_CODES,
   parseCountryList,
+  phoneFromParts,
   searchCountries,
+  searchPhoneCountries,
 } from './countries';
 
 const top = (q: string) => searchCountries(q)[0]?.code;
@@ -102,5 +106,41 @@ describe('lists of countries', () => {
     expect(parseCountryList('gb, DE;us  uk')).toEqual({ codes: ['GB', 'DE', 'US'], bad: [] });
     expect(parseCountryList(['FR', 'XX', 'fr'])).toEqual({ codes: ['FR'], bad: ['XX'] });
     expect(parseCountryList('')).toEqual({ codes: [], bad: [] });
+  });
+});
+
+describe('phone calling codes', () => {
+  it('knows the code of nearly every country, and only real codes', () => {
+    expect(callingCode('in')).toBe('91');
+    expect(callingCode('GB')).toBe('44');
+    expect(callingCode('US')).toBe('1');
+    expect(callingCode('BV')).toBeNull();
+    expect(callingCode(null)).toBeNull();
+    expect(PHONE_COUNTRY_CODES.length).toBeGreaterThan(240);
+    for (const c of PHONE_COUNTRY_CODES) {
+      expect(COUNTRY_CODES).toContain(c);
+      expect(callingCode(c)).toMatch(/^[1-9]\d{0,3}$/);
+    }
+  });
+
+  it('finds countries by name, ISO code or calling code', () => {
+    expect(searchPhoneCountries('india')[0]).toMatchObject({ code: 'IN', dial: '91' });
+    expect(searchPhoneCountries('+44').map((c) => c.code)).toEqual(expect.arrayContaining(['GB', 'JE']));
+    const one = searchPhoneCountries('1').map((c) => c.dial);
+    expect(one.every((d) => d.startsWith('1'))).toBe(true);
+    expect(searchPhoneCountries('9').every((c) => c.dial.startsWith('9'))).toBe(true);
+  });
+
+  it('builds the international number from the country and what was typed', () => {
+    expect(phoneFromParts('IN', '98765 43210')).toBe('+919876543210');
+    expect(phoneFromParts('GB', '07946 000000')).toBe('+447946000000');
+    expect(phoneFromParts('IT', '06 1234 5678')).toBe('+390612345678');
+    expect(phoneFromParts('US', '(212) 555-0123')).toBe('+12125550123');
+    // A number typed with its own + or 00 wins over the picker
+    expect(phoneFromParts('IN', '+44 7946 000000')).toBe('+447946000000');
+    expect(phoneFromParts(null, '0044 7946 000000')).toBe('+447946000000');
+    expect(phoneFromParts(null, '7946000000')).toBeNull();
+    expect(phoneFromParts('IN', '123')).toBeNull();
+    expect(phoneFromParts('IN', '')).toBeNull();
   });
 });
