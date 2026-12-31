@@ -48,6 +48,7 @@ import {
 import { notifyStaff, queueEventEmails } from '@fb/mail';
 import type { CanonicalEvent } from '@fb/platforms';
 import { normaliseCountry } from '@fb/shared/countries';
+import { couponNotCounted, couponState } from '@fb/shared/coupons';
 import { botUserAgent, emailDomain } from '@fb/shared/fraud';
 import { type Cidr, hashIp, inAnyCidr, parseCidrList } from '@fb/shared/ip';
 import { type AttributionMethodKey, attribute } from '@fb/shared/tracking';
@@ -708,7 +709,7 @@ async function findAttribution(
         select: { id: true },
       })))
     : null;
-  const coupon = ev.coupon
+  const found = ev.coupon
     ? await tx.coupon.findFirst({
         where: {
           brandId: ev.brandId,
@@ -716,9 +717,29 @@ async function findAttribution(
           affiliateId: { not: null },
           affiliate: active,
         },
-        select: { affiliateId: true },
+        select: { affiliateId: true, isActive: true, startsAt: true, expiresAt: true, maxUses: true },
       })
     : null;
+  // A code credits its partner only while it is on, inside its dates and not used up (6.70): the
+  // uses are the purchases with it before this one. Otherwise the link or referral code decides.
+  let couponOff: string | null = null;
+  if (found) {
+    const usesBefore =
+      found.maxUses == null
+        ? 0
+        : await tx.platformEvent.count({
+            where: {
+              brandId: ev.brandId,
+              coupon: { equals: ev.coupon ?? '', mode: 'insensitive' },
+              status: 'PROCESSED',
+              type: { in: ['PURCHASE', 'RESET'] },
+              occurredAt: { lt: ev.occurredAt },
+            },
+          });
+    const why = couponNotCounted(couponState(found, usesBefore, ev.occurredAt));
+    if (why) couponOff = `promo code ${ev.coupon} not counted: ${why}`;
+  }
+  const coupon = found && !couponOff ? found : null;
 
   const result = attribute(
     {
@@ -730,7 +751,11 @@ async function findAttribution(
     { attributionWindowDays: brand.attributionWindowDays, promoCodeBeatsClick: brand.promoCodeBeatsClick },
   );
   if (!result.affiliateId || result.method === 'EXISTING') {
-    const missing = [clickId && !click && 'click not found', code && !byCode && 'referral code not found']
+    const missing = [
+      clickId && !click && 'click not found',
+      code && !byCode && 'referral code not found',
+      couponOff,
+    ]
       .filter(Boolean)
       .join(', ');
     return {
@@ -760,7 +785,7 @@ async function findAttribution(
   return {
     affiliateId: result.affiliateId,
     method: result.method,
-    reason: result.reason,
+    reason: couponOff ? `${result.reason}; ${couponOff}` : result.reason,
     clickId: result.method === 'COOKIE' ? (click?.id ?? null) : null,
     evidenceAt,
   };

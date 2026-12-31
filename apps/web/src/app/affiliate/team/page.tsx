@@ -65,6 +65,7 @@ const SHORT: Record<string, string> = {
   'portal.commissions.view': msg('Commissions'),
   'portal.payouts.view': msg('Payouts (view only)'),
   'portal.promo.view': msg('Promo codes'),
+  'portal.promo.request': msg('Ask for promo codes'),
   'portal.postbacks.manage': msg('Postbacks'),
   'portal.subs.manage': msg('Sub-affiliates'),
 };

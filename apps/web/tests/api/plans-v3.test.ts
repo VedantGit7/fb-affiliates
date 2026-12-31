@@ -228,7 +228,7 @@ describe('boosts and bounties (BEY-13)', () => {
       kind: 'BOOST',
       name: `Weekend ${run}`,
       startsAt: '2026-12-01T00:00:00Z',
-      endsAt: '2027-01-01T00:00:00Z',
+      endsAt: '2036-01-01T00:00:00Z',
       revSharePercent: 5,
       affiliates: [a.affiliate.referralCode],
     };
@@ -259,7 +259,7 @@ describe('boosts and bounties (BEY-13)', () => {
         kind: 'BOUNTY',
         name: `First two ${run}`,
         startsAt: '2026-12-01T00:00:00Z',
-        endsAt: '2027-01-01T00:00:00Z',
+        endsAt: '2036-01-01T00:00:00Z',
         kpi: 'firstPurchases',
         target: 2,
         amountCents: 50_000,
@@ -308,7 +308,7 @@ describe('boosts and bounties (BEY-13)', () => {
     );
     const renamed = await admin.client.request(`/api/admin/promotions/${paid}`, {
       method: 'PATCH',
-      json: { name: `Renamed ${run}`, endsAt: '2026-12-31T00:00:00Z' },
+      json: { name: `Renamed ${run}`, endsAt: '2035-12-31T00:00:00Z' },
     });
     expect(renamed.status).toBe(200);
     const list = await admin.client.request('/api/admin/promotions');

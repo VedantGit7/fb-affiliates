@@ -595,6 +595,111 @@ export const TEMPLATES: readonly TemplateDef[] = [
     }),
   }),
   def({
+    key: 'promo_code_approved',
+    label: 'Promo code approved',
+    description:
+      'Sent to the partner who asked for a promo code when staff approve it (6.70). {forName}: the sub-affiliate it is for, when a master asked for one of them.',
+    audience: 'partner',
+    category: 'account',
+    sample: {
+      name: 'Alex Morgan',
+      code: 'ALEX20',
+      discount: '20%',
+      forName: null,
+      startsAt: null,
+      expiresAt: '2027-03-31T00:00:00Z',
+      maxUses: null,
+    },
+    render: (d, { appUrl, tr }) => ({
+      subject: tr('Your promo code {code} is approved', { code: str(d.code) }),
+      heading: tr('Hello {name}', { name: first(d.name, tr) }),
+      paragraphs: [
+        d.forName
+          ? tr('The promo code {code} you asked for {sub} is approved and live.', {
+              code: str(d.code),
+              sub: str(d.forName),
+            })
+          : tr(
+              'The promo code {code} you asked for is approved and live. Traders who use it are credited to you.',
+              { code: str(d.code) },
+            ),
+        tr('Staff may have changed the discount or dates: the details below are the ones that apply.'),
+      ],
+      facts: [
+        [tr('Code'), str(d.code)],
+        [tr('Discount'), str(d.discount)],
+        ...(d.startsAt ? [[tr('Starts'), day(d.startsAt, tr.locale)] as [string, string]] : []),
+        [tr('Ends'), d.expiresAt ? day(d.expiresAt, tr.locale) : tr('No end date')],
+        [tr('Uses'), d.maxUses ? str(d.maxUses) : tr('No limit')],
+      ],
+      action: { label: tr('See your promo codes'), url: `${appUrl}/affiliate/promo-codes` },
+    }),
+  }),
+  def({
+    key: 'promo_code_declined',
+    label: 'Promo code declined',
+    description:
+      'Sent to the partner who asked for a promo code when staff decline it (6.70). {reason}: what staff wrote for the partner.',
+    audience: 'partner',
+    category: 'account',
+    sample: {
+      name: 'Alex Morgan',
+      code: 'FREEMONEY',
+      reason: 'Please choose a code without promises of profit.',
+      forName: null,
+    },
+    render: (d, { appUrl, tr }) => ({
+      subject: tr('Your promo code {code} was declined', { code: str(d.code) }),
+      heading: tr('Hello {name}', { name: first(d.name, tr) }),
+      paragraphs: [
+        d.forName
+          ? tr('The promo code {code} you asked for {sub} was not approved.', {
+              code: str(d.code),
+              sub: str(d.forName),
+            })
+          : tr('The promo code {code} you asked for was not approved.', { code: str(d.code) }),
+        ...(d.reason ? [tr('Reason: {reason}', { reason: str(d.reason) })] : []),
+        tr('You can ask for another code at any time.'),
+      ],
+      action: { label: tr('Ask for another code'), url: `${appUrl}/affiliate/promo-codes` },
+    }),
+  }),
+  def({
+    key: 'promo_code_given',
+    label: 'Promo code from your master',
+    description:
+      'Sent to a sub-affiliate when the partner who brought them in makes a promo code for them and it goes live (6.70).',
+    audience: 'partner',
+    category: 'account',
+    sample: {
+      name: 'Sam Rivera',
+      byName: 'Alex Morgan',
+      code: 'SAM-10',
+      discount: '10%',
+      startsAt: null,
+      expiresAt: '2027-03-31T00:00:00Z',
+      maxUses: 100,
+    },
+    render: (d, { appUrl, tr }) => ({
+      subject: tr('You have a new promo code: {code}', { code: str(d.code) }),
+      heading: tr('Hello {name}', { name: first(d.name, tr) }),
+      paragraphs: [
+        tr('{master} made the promo code {code} for you. Traders who use it are credited to you.', {
+          master: str(d.byName),
+          code: str(d.code),
+        }),
+      ],
+      facts: [
+        [tr('Code'), str(d.code)],
+        [tr('Discount'), str(d.discount)],
+        ...(d.startsAt ? [[tr('Starts'), day(d.startsAt, tr.locale)] as [string, string]] : []),
+        [tr('Ends'), d.expiresAt ? day(d.expiresAt, tr.locale) : tr('No end date')],
+        [tr('Uses'), d.maxUses ? str(d.maxUses) : tr('No limit')],
+      ],
+      action: { label: tr('See your promo codes'), url: `${appUrl}/affiliate/promo-codes` },
+    }),
+  }),
+  def({
     key: 'partner_suspended',
     label: 'Account suspended',
     description: 'Sent when a partner account is suspended.',
@@ -1378,6 +1483,21 @@ export const NOTICES: Record<string, Notice> = {
     category: 'account',
     url: partnerPage('/subs'),
     body: (d, tr) => tr('{sub} is waiting for your decision.', { sub: str(d.subName) }),
+  },
+  promo_code_approved: {
+    category: 'account',
+    url: partnerPage('/promo-codes'),
+    body: (d, tr) => tr('{code}: {discount} off', { code: str(d.code), discount: str(d.discount) }),
+  },
+  promo_code_declined: {
+    category: 'account',
+    url: partnerPage('/promo-codes'),
+    body: (d, tr) => (d.reason ? tr(str(d.reason)) : ''),
+  },
+  promo_code_given: {
+    category: 'account',
+    url: partnerPage('/promo-codes'),
+    body: (d, tr) => tr('{code}: {discount} off', { code: str(d.code), discount: str(d.discount) }),
   },
   split_changed: {
     category: 'account',

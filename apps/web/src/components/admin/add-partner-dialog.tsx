@@ -34,6 +34,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 
 /** "None" in a list (a Select item cannot have an empty value) */
@@ -108,6 +109,12 @@ export function AddPartnerDialog({
   const [planId, setPlanId] = useState<string | null>(null);
   const [planFrom, setPlanFrom] = useState(today);
   const [master, setMaster] = useState<PickedPartner | null>(presetMaster);
+  // A promo code of their own from the start (6.70), for staff who make codes
+  const { user: me } = useAuth();
+  const canMakeCode = me?.permissions?.includes('promo.manage') ?? false;
+  const [promoCode, setPromoCode] = useState('');
+  const [promoType, setPromoType] = useState<'PERCENTAGE' | 'FIXED'>('PERCENTAGE');
+  const [promoValue, setPromoValue] = useState('10');
   const [duplicates, setDuplicates] = useState<{ matches: Duplicate[]; emailTaken: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<Added | null>(null);
@@ -123,6 +130,7 @@ export function AddPartnerDialog({
     setCompany('');
     setTelegram('');
     setTags('');
+    setPromoCode('');
     setDuplicates(null);
     setAdded(null);
   }
@@ -220,6 +228,14 @@ export function AddPartnerDialog({
           ...(locale !== 'en' && { locale }),
           ...(chosenPlan && { planId: chosenPlan.id, planFrom }),
           ...(sub && master && { masterId: master.id }),
+          ...(canMakeCode &&
+            promoCode.trim() && {
+              promoCode: {
+                code: promoCode.trim(),
+                discountType: promoType,
+                discountValue: Number(promoValue),
+              },
+            }),
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -237,6 +253,7 @@ export function AddPartnerDialog({
           a.country && `Country: ${a.country}`,
           a.companyName && `Company: ${a.companyName}`,
           a.telegram && `Telegram: ${a.telegram}`,
+          a.promoCode && `Promo code: ${a.promoCode}`,
           a.group && `Group: ${a.group.name}`,
           a.manager && `Manager: ${a.manager.name}`,
           a.tags?.length && `Tags: ${a.tags.join(', ')}`,
@@ -259,6 +276,7 @@ export function AddPartnerDialog({
     !emailInUse &&
     tagList.invalid.length === 0 &&
     (!sub || !!master) &&
+    (!promoCode.trim() || Number(promoValue) > 0) &&
     (!chosenPlan || planFrom >= today());
   const submit = sub ? 'Add sub-affiliate' : 'Add partner';
   const field = 'grid min-w-0 grid-cols-1 content-start gap-2';
@@ -512,6 +530,50 @@ export function AddPartnerDialog({
                 ))}
               </div>
             </div>
+
+            {canMakeCode && (
+              <>
+                <div className={field}>
+                  <Label htmlFor={`${f}-promo`}>Promo code {optional}</Label>
+                  <Input
+                    id={`${f}-promo`}
+                    className="font-mono"
+                    value={promoCode}
+                    placeholder="e.g. MARA10"
+                    onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                  />
+                </div>
+                <div className={field}>
+                  <Label htmlFor={`${f}-promo-value`}>Discount</Label>
+                  <div className="flex gap-2">
+                    <Select
+                      value={promoType}
+                      onValueChange={(v) => setPromoType(v as 'PERCENTAGE' | 'FIXED')}
+                    >
+                      <SelectTrigger className="w-24" aria-label="Discount type" disabled={!promoCode.trim()}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="PERCENTAGE">%</SelectItem>
+                        <SelectItem value="FIXED">$</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      id={`${f}-promo-value`}
+                      type="number"
+                      min="0"
+                      disabled={!promoCode.trim()}
+                      value={promoValue}
+                      onChange={(e) => setPromoValue(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  A code of their own from the start, with no end date. Traders who use it are credited to
+                  them. Dates and use limits can be set later on Coupons.
+                </p>
+              </>
+            )}
 
             {canAssignPlan && (
               <>

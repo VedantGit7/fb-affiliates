@@ -412,6 +412,12 @@ model Affiliate {
   invoices               Invoice[]
   campaigns              Campaign[]
   promoCodes             Coupon[]
+  // Promo code requests (6.70): for this partner, and the ones they asked for (themselves or a sub)
+  couponRequests         CouponRequest[]          @relation("CouponRequestFor")
+  couponRequestsMade     CouponRequest[]          @relation("CouponRequestBy")
+  // Promo code limits of this partner's own (6.70), over the programme's: { maxPercent?, maxFixed?,
+  // maxActive?, maxDays? }; see @fb/shared/coupons
+  couponLimits           Json                     @default("{}") @map("coupon_limits")
   postbacks              Postback[]
   postbackLog            PostbackDelivery[]
   manager                User?                    @relation("AffiliateManager", fields: [managerId], references: [id], onDelete: SetNull)
@@ -902,6 +908,9 @@ model Coupon {
   createdBy       String    @map("created_by")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
+  // How it was made (6.70): STAFF, REQUEST (a partner asked, staff or the rules approved), MASTER
+  // (a master made it for their sub), BULK or IMPORT
+  createdVia      String    @default("STAFF") @map("created_via") @db.VarChar(12)
   // Pushed to the trading platform (MTR-6): its ID for the code, when, and the last error
   platformCodeId  String?   @map("platform_code_id")
   pushConnectorId String?   @map("push_connector_id")
@@ -910,10 +919,51 @@ model Coupon {
   brand           Brand     @relation(fields: [brandId], references: [id], onDelete: Restrict)
 
   affiliate Affiliate? @relation(fields: [affiliateId], references: [id], onDelete: SetNull)
+  request   CouponRequest?
 
   @@index([code])
   @@index([affiliateId])
   @@map("coupons")
+}
+
+/// A promo code a partner asked for (6.70), for themselves or, as a master, for one of their subs.
+/// Waits for staff when the programme's rules say so; approving makes the coupon. The code is
+/// kept in capitals, and a waiting request holds it: no other waiting request may have it, and
+/// a coupon cannot be made with it (checked by the app).
+model CouponRequest {
+  id            String    @id @default(cuid())
+  brandId       String    @map("brand_id")
+  // The partner the code is for, and the partner who asked (the same, or their master)
+  affiliateId   String    @map("affiliate_id")
+  requestedById String    @map("requested_by_id")
+  code          String    @db.VarChar(40)
+  discountType  String    @default("PERCENTAGE") @map("discount_type") @db.VarChar(12)
+  discountValue Float     @map("discount_value")
+  maxUses       Int?      @map("max_uses")
+  startsAt      DateTime? @map("starts_at")
+  expiresAt     DateTime? @map("expires_at")
+  // Where the partner will use it, for staff
+  note          String?   @db.VarChar(500)
+  // PENDING, APPROVED, DECLINED or CANCELLED (by the partner)
+  status        String    @default("PENDING")
+  // Why it was declined, shown to the partner
+  reason        String?   @db.VarChar(500)
+  decidedById   String?   @map("decided_by_id")
+  decidedAt     DateTime? @map("decided_at")
+  couponId      String?   @unique @map("coupon_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  brand       Brand     @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  affiliate   Affiliate @relation("CouponRequestFor", fields: [affiliateId], references: [id], onDelete: Cascade)
+  requestedBy Affiliate @relation("CouponRequestBy", fields: [requestedById], references: [id], onDelete: Cascade)
+  coupon      Coupon?   @relation(fields: [couponId], references: [id], onDelete: SetNull)
+
+  @@unique([code], map: "coupon_requests_waiting_code", where: raw("(status = 'PENDING'::text)"))
+  @@index([brandId, status])
+  @@index([affiliateId])
+  @@index([requestedById])
+  @@map("coupon_requests")
 }
 
 // ───────────────────────────────────────────────
@@ -1182,6 +1232,9 @@ model Brand {
   defaultPhoneCountry    String           @default("AE") @map("default_phone_country") @db.Char(2)
   // The partner a sub-affiliate applied under (their master) may approve or decline them, as staff can
   subApprovalByMaster    Boolean          @default(true) @map("sub_approval_by_master")
+  // Promo code rules (6.70): partner requests, approval, masters' codes for subs, limits and
+  // the code format; see @fb/shared/coupons
+  couponSettings         Json             @default("{}") @map("coupon_settings")
   // Partners choose the split of their own subs' commissions (MT-4), up to this share
   masterSplits           Boolean          @default(false) @map("master_splits")
   masterSplitMax         Decimal          @default(20) @map("master_split_max") @db.Decimal(7, 4)
@@ -1242,6 +1295,7 @@ model Brand {
   commissions          Commission[]
   partnerGroups        PartnerGroup[]
   coupons              Coupon[]
+  couponRequests       CouponRequest[]
   creatives            Creative[]
   landingPages         LandingPage[]
   utmTemplates         UtmTemplate[]

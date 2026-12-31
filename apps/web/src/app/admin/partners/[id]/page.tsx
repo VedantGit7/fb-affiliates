@@ -26,6 +26,7 @@ import { ComplianceTab } from '@/components/admin/compliance-tab';
 import { InvitationBanner } from '@/components/admin/invitation-banner';
 import { NotesTab } from '@/components/admin/notes-tab';
 import { PartnerCompetitionsCard } from '@/components/admin/partner-competitions-card';
+import { PartnerCouponsCard } from '@/components/admin/partner-coupons-card';
 import { PartnerLoyaltyCard } from '@/components/admin/partner-loyalty-card';
 import {
   PartnerStatusBadge,
@@ -479,7 +480,16 @@ function PartnerDetail() {
           </div>
         </TabsContent>
         <TabsContent value="links">
-          <LinksTab id={id} active={tab === 'links'} />
+          <div className="space-y-4">
+            <LinksTab id={id} active={tab === 'links'} />
+            {can('promo.view') && tab === 'links' && (
+              <PartnerCouponsCard
+                id={id}
+                referralCode={partner.referralCode}
+                canManage={can('promo.manage')}
+              />
+            )}
+          </div>
         </TabsContent>
         <TabsContent value="plans">
           <PlansTab

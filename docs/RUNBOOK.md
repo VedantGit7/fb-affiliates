@@ -860,6 +860,21 @@ System health shows the version of every program; after a release each should sh
 Migrations `0062_my_menu` and `0063_staff_digest` only add columns, so the previous commit runs with
 them too.
 
+**Promo codes partners ask for (6.70):** the rules are on *Coupons → Settings* (only staff who see
+every partner can change them): whether partners may ask, whether requests need approval, whether
+masters may make codes for their subs, the limits (highest discount, codes at once, longest life,
+uses), the code format and words a code may not contain. A partner's own limits are on their page
+(Links tab → *Promo codes*). Waiting requests are on *Coupons → Requests* (the tab shows how many):
+approve, changing the discount, dates or uses if needed, or decline with a reason the partner sees.
+Staff with `promo.manage` get a bell notice per request (*Promo codes partners ask for* on their
+Notifications page) and a line in the daily summary. *Bulk create* makes codes for chosen partners, a
+group or a tag from a pattern such as `{CODE}20`, or from a CSV file (`partner,code,discount_type,
+discount,max_uses,ends`; *Example file* gives one); it always shows a preview with each line's problem first. To stop
+partners asking at once, turn *Partners may ask for codes* off: waiting requests stay for staff to
+decide. A code that is paused, ended or used up no longer credits its partner; the sale's reason says
+so (*promo code X not counted: …*), and the sale goes to the link or referral code instead. Migration
+`0064_coupon_requests` adds a table and columns with defaults, so the previous commit runs with it.
+
 **How to undo it**
 
 - **A release:** set `IMAGE_TAG` back to the previous commit and Redeploy. Migrations only go

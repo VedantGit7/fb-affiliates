@@ -114,7 +114,8 @@ test('partner: the bell, opening a notification, and notification choices', asyn
   await expect(card.getByText('Push on this device')).toBeVisible();
   await card.getByRole('switch', { name: 'A trader signs up through my link: in the app' }).click();
   await expect(card.getByRole('switch', { name: /My account and payments.*: in the app/ })).toBeDisabled();
-  await card.getByLabel('Language of my emails').click();
+  // "My language" when the programme offers portal languages (languages.spec may leave them on)
+  await card.getByLabel(/^(Language of my emails|My language)$/).click();
   await page.getByRole('option', { name: 'Español' }).click();
   await card.getByRole('button', { name: 'Save notification choices' }).click();
   await expect(page.getByText('Notification choices saved').last()).toBeVisible();

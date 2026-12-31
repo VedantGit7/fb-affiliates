@@ -102,6 +102,10 @@ export async function notifySettled(paymentId: string): Promise<void> {
 
 // ─── Staff who should act (COMM-3) ───────────────────────────────────
 
+export async function tellStaffOf(input: Parameters<typeof notifyStaff>[1]): Promise<void> {
+  await tellStaff(input);
+}
+
 async function tellStaff(input: Parameters<typeof notifyStaff>[1]): Promise<void> {
   try {
     await notifyStaff(prisma, input);

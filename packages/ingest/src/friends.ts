@@ -130,7 +130,7 @@ export async function widgetKeys(db: Db, brandId: string, now = new Date()): Pro
   ].flatMap((enc) => (enc ? [decryptSecret(enc, context)] : []));
 }
 
-/** A code nobody has: no other trader, reward, partner or coupon. */
+/** A code nobody has: no other trader, reward, partner, coupon or promo code a partner asked for. */
 export async function freeFriendCode(db: Db, brandId: string, pattern: string): Promise<string> {
   for (let i = 0; i < 20; i++) {
     const code = codeFrom(pattern, randomInt);
@@ -139,6 +139,7 @@ export async function freeFriendCode(db: Db, brandId: string, pattern: string): 
       db.friendCode.count({ where: { brandId, code } }),
       db.affiliate.count({ where: { referralCode: { equals: code, mode: 'insensitive' } } }),
       db.coupon.count({ where: { code: { equals: code, mode: 'insensitive' } } }),
+      db.couponRequest.count({ where: { code: { equals: code, mode: 'insensitive' }, status: 'PENDING' } }),
     ]);
     if (taken.every((n) => n === 0)) return code;
   }

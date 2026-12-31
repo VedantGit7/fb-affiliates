@@ -24,4 +24,13 @@ export const affiliateCreateSchema = z.object({
   tags: z.array(z.string().max(64)).max(50).optional(),
   /** The language of the invitation and their portal (one switched on for the programme) */
   locale: z.string().trim().max(8).optional(),
+  /** A promo code of their own from the start (6.70; needs promo.manage) */
+  promoCode: z
+    .object({
+      code: z.string().trim().min(1).max(40),
+      discountType: z.enum(['PERCENTAGE', 'FIXED']),
+      discountValue: z.coerce.number().positive('The discount must be above 0').max(100_000),
+    })
+    .strict()
+    .optional(),
 });

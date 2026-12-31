@@ -73,7 +73,7 @@ afterAll(async () => {
   await prisma.platformEvent.deleteMany({ where: { source } });
   await prisma.trader.deleteMany({ where: { platform: source } }); // trading accounts cascade
   await prisma.product.deleteMany({ where: { externalId: productExt } });
-  await prisma.coupon.deleteMany({ where: { code: promo } });
+  await prisma.coupon.deleteMany({ where: { code: { startsWith: promo } } });
   await prisma.fxRate.deleteMany({ where: { source: 'test' } });
   await prisma.emailMessage.deleteMany({ where: { userId: { in: users } } }); // system emails (COMM-1)
   await prisma.user.deleteMany({ where: { id: { in: users } } }); // affiliates and clicks cascade
@@ -268,6 +268,61 @@ describe('arriving out of order', () => {
     expect(withCode).toMatchObject({ status: 'PROCESSED', affiliateId: a2.id });
     expect(await eventRow(before.eventId)).toMatchObject({ status: 'UNATTRIBUTED', affiliateId: null });
     expect(await eventRow(signup.eventId)).toMatchObject({ status: 'PROCESSED', affiliateId: a2.id });
+  });
+
+  it('credits a code only while it is on, inside its dates and not used up (6.70)', async () => {
+    const make = (suffix: string, data: { isActive?: boolean; expiresAt?: Date; maxUses?: number }) =>
+      prisma.coupon.create({
+        data: {
+          code: `${promo}${suffix}`,
+          discountValue: 10,
+          affiliateId: a2.id,
+          createdBy: users[1],
+          ...data,
+        },
+      });
+    await make('OFF', { isActive: false });
+    await make('OLD', { expiresAt: day('2026-11-01') });
+    await make('ONE', { maxUses: 1 });
+    const buy = (code: string, at: string, extra: Partial<CanonicalEvent> = {}) =>
+      ingestEvent(
+        prisma,
+        ev({
+          type: 'PURCHASE',
+          occurredAt: day(at),
+          attribution: { promoCode: code },
+          amountCents: 100,
+          currency: 'USD',
+          ...extra,
+        }),
+        ctx,
+      );
+
+    // A paused code: the referral code that came with it decides, and the reason is kept
+    const paused = await buy(`${promo}OFF`, '2026-11-05', {
+      attribution: { promoCode: `${promo}OFF`, referralCode: a1.referralCode },
+    });
+    expect(paused).toMatchObject({ status: 'PROCESSED', affiliateId: a1.id });
+    const t = await prisma.platformEvent.findUniqueOrThrow({
+      where: { id: paused.eventId },
+      select: { traderId: true },
+    });
+    const log = await prisma.traderAttribution.findFirstOrThrow({ where: { traderId: t.traderId ?? '' } });
+    expect(log).toMatchObject({ method: 'REFERRAL_CODE' });
+    expect(log.reason).toContain('not counted: the code is turned off');
+
+    // An ended code with nothing else: nobody is credited, and the event says why
+    const ended = await buy(`${promo}OLD`, '2026-11-05');
+    expect(ended).toMatchObject({ status: 'UNATTRIBUTED', affiliateId: null });
+    expect((await eventRow(ended.eventId)).error).toContain('not counted: the code had ended');
+    // ... but a purchase before it ended still counts
+    expect(await buy(`${promo}OLD`, '2026-10-20')).toMatchObject({ status: 'PROCESSED', affiliateId: a2.id });
+
+    // One use: the first purchase counts, the next one does not
+    expect(await buy(`${promo}ONE`, '2026-11-06')).toMatchObject({ status: 'PROCESSED', affiliateId: a2.id });
+    const second = await buy(`${promo}ONE`, '2026-11-07');
+    expect(second).toMatchObject({ status: 'UNATTRIBUTED' });
+    expect((await eventRow(second.eventId)).error).toContain('not counted: the code was used up');
   });
 
   it('marks the purchase that happened first as the first purchase, whatever order they arrive in', async () => {

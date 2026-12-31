@@ -250,5 +250,20 @@
   "A reset was rejected, so it earns no commission.": "Se ha rechazado un reinicio, así que no genera comisión.",
   "A sale was rejected, so it earns no commission.": "Se ha rechazado una venta, así que no genera comisión.",
   "If you think this is wrong, reply to your partner manager.": "Si crees que es un error, responde a tu gestor de partners.",
-  "See your sales": "Ver tus ventas"
+  "See your sales": "Ver tus ventas",
+  "Your promo code {code} is approved": "Tu código promocional {code} está aprobado",
+  "The promo code {code} you asked for {sub} is approved and live.": "El código promocional {code} que pediste para {sub} está aprobado y activo.",
+  "The promo code {code} you asked for is approved and live. Traders who use it are credited to you.": "El código promocional {code} que pediste está aprobado y activo. Los traders que lo usen se te acreditan a ti.",
+  "Staff may have changed the discount or dates: the details below are the ones that apply.": "El equipo puede haber cambiado el descuento o las fechas: los datos de abajo son los que se aplican.",
+  "Starts": "Empieza",
+  "No end date": "Sin fecha de fin",
+  "See your promo codes": "Ver tus códigos promocionales",
+  "Your promo code {code} was declined": "Tu código promocional {code} fue rechazado",
+  "The promo code {code} you asked for {sub} was not approved.": "El código promocional {code} que pediste para {sub} no se aprobó.",
+  "The promo code {code} you asked for was not approved.": "El código promocional {code} que pediste no se aprobó.",
+  "You can ask for another code at any time.": "Puedes pedir otro código cuando quieras.",
+  "Ask for another code": "Pedir otro código",
+  "You have a new promo code: {code}": "Tienes un nuevo código promocional: {code}",
+  "{master} made the promo code {code} for you. Traders who use it are credited to you.": "{master} creó el código promocional {code} para ti. Los traders que lo usen se te acreditan a ti.",
+  "{code}: {discount} off": "{code}: {discount} de descuento"
 }

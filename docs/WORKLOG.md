@@ -5,6 +5,31 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-31: Promo code system (6.70), built and tested locally
+
+Not yet on staging or production.
+
+- **Partners ask for codes** on *Promo codes*: the code is checked as it is typed, the discount, dates and uses stay within the limits, and a note goes with it. The request shows *Waiting for approval*, *Approved* or *Declined* with the reason, and can be changed or cancelled while it waits. The partner gets an email and a bell notice in English or Spanish.
+- **Masters make codes for their subs** on *Sub-affiliates*: one sub, several, a group or all, from a pattern such as `{FIRST}10`, previewed with each line's problem. The same approval rule applies, and the master sees each sub's code with uses, traders won and net sales. A sub hears when a code is made for them.
+- **Staff**, on *Coupons*:
+  - *Codes* shows real use counts, a searchable partner picker, and bulk create by pattern, group, tag or CSV file.
+  - *Requests* lets staff approve (changing the code if needed) or decline with a reason.
+  - *Settings* holds the rules: whether partners may ask, whether approval is needed, whether masters may make codes, the limits, the code format and blocked words. A partner's own limits sit on their page.
+  - Add partner and Add sub-affiliate take an optional code.
+  - A bell notice and a daily-summary line cover waiting requests. Limited-scope staff work only on codes of their partners. Everything is audited.
+- **Crediting fix:** a paused, ended, not-yet-started or used-up code no longer credits its partner. The sale goes to the link or referral code, and the reason is kept.
+- Migration `0064_coupon_requests` adds a table and columns with defaults, so the previous commit runs with it.
+- **Checked:**
+  - Tests: the web API suite, ingest 188, the unit tests (web 995, shared 479, mail 26, i18n 15), `coupons.test.ts` 15, and the coupons, notifications, subs, partners, languages and add-sub e2e specs.
+  - Hands-on as staff and a master at 800px and phone width; the emails in the local mail catcher.
+- **Fixed along the way:**
+  - Changing a code without naming a partner cleared its partner (only in the new code).
+  - The staff notice is sent after the answer. With many staff it had made a master wait about 2.5 s per code.
+  - The public API's `currency` field is accepted.
+  - The Ends date fits on a phone, and plural wording reads right.
+  - Two tests that broke on today's date or on test order (`plans-v3` dates moved to 2035/2036; the notifications spec accepts *My language*).
+- **Open (6.70):** no commission rate per code; codes for partners only; a refunded sale still counts as a use.
+
 ## 2026-12-31: Production at 5350004 (6.67 to 6.69)
 
 With Funded Beyond's yes, production moved from `e50798d` to `5350004`.

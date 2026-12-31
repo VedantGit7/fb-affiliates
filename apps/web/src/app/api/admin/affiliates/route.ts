@@ -2,6 +2,7 @@ import type { Prisma } from '@fb/db';
 import { autoPlaceBinary, refreshCompliance, setMaster, TreeError } from '@fb/engine';
 import { STATE_LABEL } from '@fb/shared/compliance';
 import { normaliseCountry } from '@fb/shared/countries';
+import { cleanCode, codeProblem } from '@fb/shared/coupons';
 import { normalisePhone, normaliseTelegram, PARTNER_STATUS_LABELS } from '@fb/shared/partners';
 import { logger } from '@fb/telemetry/log';
 import { type NextRequest, NextResponse } from 'next/server';
@@ -9,6 +10,7 @@ import { inScope, visibleAffiliateIds } from '@/lib/access';
 import { logAuditAction } from '@/lib/audit';
 import { subtree, unitDepths } from '@/lib/brand-admin';
 import { brandNow } from '@/lib/brand-context';
+import { codeTaken } from '@/lib/coupons';
 import { toCsv } from '@/lib/csv';
 import { currentBrandId } from '@/lib/current-brand';
 import { offeredLanguages } from '@/lib/languages';
@@ -174,8 +176,9 @@ export async function GET(request: NextRequest) {
  * partner in the same step, as if they had joined through the master's sub link (placed in the
  * binary tree too when the programme does that), and the master gets a notice in their portal.
  * Optional: `phone` in international form; `planId`, a plan of their own from today or `planFrom`
- * (plans.manage); country, company, Telegram, group, manager and tags as on the Details tab; and
- * `locale`, the language of the invitation and their portal.
+ * (plans.manage); country, company, Telegram, group, manager and tags as on the Details tab;
+ * `locale`, the language of the invitation and their portal; and `promoCode`, a promo code of
+ * their own from the start (promo.manage; 6.70).
  */
 export async function POST(request: NextRequest) {
   const denied = requirePermission(request, 'affiliates.manage');
@@ -213,6 +216,20 @@ export async function POST(request: NextRequest) {
   if (planFrom && (planFrom < today || Number.isNaN(Date.parse(`${planFrom}T00:00:00Z`))))
     return bad('The plan can start today or on a later day');
   const planStarts = planFrom && planFrom > today ? new Date(`${planFrom}T00:00:00Z`) : new Date();
+  // A promo code of their own needs the right to make codes, and a code that is free
+  const promo = parsed.data.promoCode
+    ? { ...parsed.data.promoCode, code: cleanCode(parsed.data.promoCode.code) }
+    : null;
+  if (promo) {
+    const cannot = requirePermission(request, 'promo.manage');
+    if (cannot) return cannot;
+    if (promo.discountType === 'PERCENTAGE' && promo.discountValue > 100)
+      return bad('A percentage discount can be at most 100%');
+    const wrong =
+      codeProblem(promo.code, { minLength: 3, maxLength: 40, blockedWords: [] }, { staff: true }) ??
+      (await codeTaken(prisma, promo.code));
+    if (wrong) return bad(`Promo code: ${wrong}`);
+  }
 
   // The other details, checked as the Details tab checks them
   const country = parsed.data.country ? normaliseCountry(parsed.data.country) : null;
@@ -326,6 +343,18 @@ export async function POST(request: NextRequest) {
       });
       await autoPlaceBinary(tx, affiliate.id, master.id, new Date());
     }
+    if (promo)
+      await tx.coupon.create({
+        data: {
+          code: promo.code,
+          discountType: promo.discountType,
+          discountValue: promo.discountValue,
+          currency: 'USD',
+          affiliateId: affiliate.id,
+          createdBy: actor?.userId ?? 'unknown',
+          createdVia: 'STAFF',
+        },
+      });
     return { affiliate, user };
   }
   await logAuditAction({
@@ -346,6 +375,7 @@ export async function POST(request: NextRequest) {
       ...(manager && { managerId: manager.id }),
       ...(locale && { locale }),
       ...(master && { master: master.id, masterCode: master.referralCode }),
+      ...(promo && { promoCode: promo.code }),
     },
   });
   if (master) await notifySubAddedByStaff(master.id, name);
@@ -369,6 +399,7 @@ export async function POST(request: NextRequest) {
       group: group && { id: group.id, name: group.name },
       manager: manager && { id: manager.id, name: manager.name },
       locale: user.locale,
+      promoCode: promo?.code ?? null,
     },
   };
   try {

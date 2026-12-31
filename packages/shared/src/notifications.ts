@@ -113,6 +113,12 @@ export const NOTIFICATION_CATEGORIES = {
     inApp: true,
     push: false,
   },
+  coupon_requests: {
+    label: 'Promo codes partners ask for',
+    audience: 'staff',
+    inApp: true,
+    push: false,
+  },
 } as const satisfies Record<string, CategoryDef>;
 
 export type NotificationCategory = keyof typeof NOTIFICATION_CATEGORIES;
@@ -218,6 +224,7 @@ export const DIGEST_LINES = [
   { key: 'to_send', label: 'Approved payments to send', permission: 'payouts.execute' },
   { key: 'held_sales', label: 'Held sales to decide', permission: 'fraud.review' },
   { key: 'plan_changes', label: 'Plan changes to approve', permission: 'plans.approve' },
+  { key: 'coupon_requests', label: 'Promo codes partners asked for', permission: 'promo.manage' },
   { key: 'tasks', label: 'Your tasks due today or late', permission: 'affiliates.notes' },
 ] as const;
 export type DigestLineKey = (typeof DIGEST_LINES)[number]['key'];

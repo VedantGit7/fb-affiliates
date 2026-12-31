@@ -1,8 +1,8 @@
 /**
  * The staff daily summary (6.69, closes 4.106): once a day, at the hour a staff member chose on
  * their Notifications page (in their brand's time zone), one email with what waits for them:
- * applications, documents, payments to approve and to send, held sales, plan changes and their
- * own tasks due. Each line counts only what their role allows and their data scope covers, in
+ * applications, documents, payments to approve and to send, held sales, plan changes, promo
+ * codes partners asked for (6.70) and their own tasks due. Each line counts only what their role allows and their data scope covers, in
  * each brand they work in. Nothing is sent on a day when nothing waits. The day is claimed on the
  * person first, so several workers send it once.
  */
@@ -45,6 +45,10 @@ const COUNTS: Record<DigestLineKey, (c: Ctx) => Promise<number>> = {
   plan_changes: (c) =>
     c.prisma.planChangeRequest.count({
       where: { brandId: c.brandId, status: 'PENDING', NOT: { requestedById: c.userId } },
+    }),
+  coupon_requests: (c) =>
+    c.prisma.couponRequest.count({
+      where: { brandId: c.brandId, status: 'PENDING', affiliate: c.partner },
     }),
   tasks: (c) =>
     c.prisma.partnerTask.count({
