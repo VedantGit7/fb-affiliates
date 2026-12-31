@@ -775,6 +775,10 @@ Written in step 5.8 (2026-12-26). Every setting named here is in [`DEPLOY.md`](D
 3. In the production resource set `IMAGE_TAG=<commit>`; Redeploy. `migrate` applies the new
    migrations before the programs start.
 
+If a deployment right after CI fails while pulling, with *manifests/sha256:… not found*, GitHub's
+registry has not finished publishing the new images yet. Nothing was stopped (Coolify pulls before it
+replaces anything), so wait a minute and Redeploy again.
+
 **Who approves sub-affiliates:** Partners → Approval queue, *Partners approve their sub-affiliates*.
 On (the default), a partner approves or declines the people who applied through their link, and
 staff are told in *Applications*; staff can still decide first. Off, only staff decide. The first

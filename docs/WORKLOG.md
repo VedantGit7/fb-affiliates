@@ -5,9 +5,23 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-31: Promo codes (6.70) and sign-in troubleshooting (6.71) on staging at `a634c5b`
+
+- Pushed `a634c5b` (with the docs commits `7732c06`, `376869a` and 6.70 `3cad5d4`); CI passed (check, integration, images).
+- The first staging deployment failed while pulling: GitHub's registry had not finished publishing the new postgres image. Nothing had been stopped. A minute later the image was there and the second deployment worked. The runbook says so now.
+- Health and HSTS fine; System health shows `a634c5b` for every program; migration `0065` applied (the sign-in record settings read 90 days and 5 tries).
+- Tested on staging, without sending any email:
+  - A failed sign-in with an unknown address gives a *Ref*; Troubleshoot finds it, partly hidden.
+  - Test partner *vd1*: the Access tab says *Their invitation email did not go out* (staging sends only to one address), and offers *Send the invitation again* and *Correct their email address*; the record is empty because it started today.
+  - The delete preview says *Removed for good*; cancelled, nothing deleted.
+  - The *A newer link was sent* page at phone width.
+  - A help request from the sign-in page reaches staff as a bell notice that opens Troubleshoot.
+  - Coupons opens with Codes, Requests and Settings.
+- Not yet in production (waiting for the go-ahead).
+
 ## 2026-12-31: Why someone cannot sign in, Troubleshoot, deleting partners (6.71), built and tested locally
 
-Not yet on staging or production. Raised after an invited partner chose a password and later could not sign in, and nobody could tell why.
+On staging since the same day (entry above). Raised after an invited partner chose a password and later could not sign in, and nobody could tell why.
 
 - **A sign-in record:** every sign-in step with a plain reason, the site, the device and browser, a shortened address and a *Ref*. Never the password. An unknown address is kept hashed and partly hidden, and tied to the account it most likely meant (a typo, Gmail dots). Kept 90 days (a setting), in the data export, removed by the erase. Migration `0065_sign_in_events`.
 - **Why can't they sign in?** on the partner's Access tab: a verdict, the facts, the record, and one-click fixes (send the invitation or a new password link, a message to copy, correct the email, turn off two-step sign-in), each audited.
