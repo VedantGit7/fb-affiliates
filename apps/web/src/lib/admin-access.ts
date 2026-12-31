@@ -34,6 +34,7 @@ export const ADMIN_PAGE_PERMISSIONS: Readonly<Record<string, StaffPermission>> =
   '/admin/team': 'staff.view',
   '/admin/audit': 'audit.view',
   '/admin/system': 'system.view',
+  '/admin/troubleshoot': 'affiliates.view',
   '/admin/settings': 'settings.view',
   '/admin/countries': 'settings.view',
   '/admin/brands': 'brands.view',

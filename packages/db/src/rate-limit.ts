@@ -69,6 +69,19 @@ export async function hitRateLimit(
   }
 }
 
+/**
+ * Removes sign-in record lines (6.71) older than their brand's signInKeepDays; lines tied to no
+ * account keep the longest any brand keeps.
+ */
+export async function pruneSignInEvents(db: Db, now = new Date()): Promise<number> {
+  return db.$executeRaw`
+    DELETE FROM sign_in_events e
+     WHERE e.created_at < ${now}::timestamp - make_interval(days => COALESCE(
+       (SELECT b.sign_in_keep_days FROM users u JOIN brands b ON b.id = u.brand_id WHERE u.id = e.user_id),
+       (SELECT MAX(sign_in_keep_days) FROM brands),
+       90))`;
+}
+
 /** Removes windows that ended more than `keepSeconds` ago (default a day). */
 export async function pruneRateLimits(db: Db, now = new Date(), keepSeconds = 86_400): Promise<number> {
   return db.rateLimitEntry

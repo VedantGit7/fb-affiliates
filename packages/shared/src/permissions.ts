@@ -17,7 +17,9 @@ export const STAFF_PERMISSIONS = {
   'dashboard.view': 'See the admin dashboard',
 
   'affiliates.view': 'See affiliates and their details',
-  'affiliates.manage': 'Edit affiliates, their groups and profiles; delete affiliates',
+  'affiliates.manage': 'Edit affiliates, their groups and profiles; send them a new password link',
+  'affiliates.delete':
+    'Delete partners and cancel invitations, so the same person can be invited again (audited; a partner with history is closed and erased instead)',
   'affiliates.approve': 'Approve, reject, suspend or reactivate affiliates',
   'affiliates.login_as': 'Sign in as a partner to see their portal as they do, read-only (audited)',
   'affiliates.login_as_full': 'Sign in as a partner and make changes for them (audited)',

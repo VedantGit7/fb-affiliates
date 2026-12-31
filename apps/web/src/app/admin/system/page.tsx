@@ -323,7 +323,12 @@ export default function SystemHealthPage() {
         <h1 className="text-2xl font-bold">System health</h1>
         <p className="text-sm text-muted-foreground">
           Whether every part does its work. Staff who can see this page are told by email and in the app when
-          something stops, and again when it works.
+          something stops, and again when it works. A partner who cannot sign in, a sale credited to the wrong
+          partner or a code that does not work:{' '}
+          <Link href="/admin/troubleshoot" className="underline underline-offset-4">
+            Troubleshoot
+          </Link>
+          .
         </p>
         <p className="mt-1 text-xs text-muted-foreground" data-testid="app-version">
           Version{' '}

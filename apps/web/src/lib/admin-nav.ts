@@ -21,6 +21,7 @@ import {
   Images,
   KeyRound,
   LayoutDashboard,
+  LifeBuoy,
   LineChart,
   ListTodo,
   type LucideIcon,
@@ -129,6 +130,12 @@ export const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[]
       },
       { title: 'Audit log', url: '/admin/audit', icon: ScrollText, keywords: 'history changes' },
       { title: 'System health', url: '/admin/system', icon: Activity, keywords: 'status version worker' },
+      {
+        title: 'Troubleshoot',
+        url: '/admin/troubleshoot',
+        icon: LifeBuoy,
+        keywords: 'sign in login help problem cannot why reference error support',
+      },
       { title: 'Settings', url: '/admin/settings', icon: Settings, keywords: 'profile account' },
       {
         title: 'Email services',

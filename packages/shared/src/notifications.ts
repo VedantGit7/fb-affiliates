@@ -119,6 +119,12 @@ export const NOTIFICATION_CATEGORIES = {
     inApp: true,
     push: false,
   },
+  sign_in_trouble: {
+    label: 'Partners who cannot sign in, and help asked for from the sign-in page',
+    audience: 'staff',
+    inApp: true,
+    push: false,
+  },
 } as const satisfies Record<string, CategoryDef>;
 
 export type NotificationCategory = keyof typeof NOTIFICATION_CATEGORIES;

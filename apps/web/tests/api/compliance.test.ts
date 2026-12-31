@@ -269,7 +269,16 @@ describe('deleting a partner', () => {
     await readFile(file);
 
     const { client: admin } = await signInStaff('super_admin');
-    expect((await admin.request(`/api/admin/affiliates/${p.id}`, { method: 'DELETE' })).status).toBe(200);
+    // Deleting needs the partner's code and a reason (6.71)
+    expect((await admin.request(`/api/admin/affiliates/${p.id}`, { method: 'DELETE' })).status).toBe(400);
+    expect(
+      (
+        await admin.request(`/api/admin/affiliates/${p.id}`, {
+          method: 'DELETE',
+          json: { confirm: p.affiliate!.referralCode, reason: 'Test clean-up' },
+        })
+      ).status,
+    ).toBe(200);
     expect(await prisma.complianceDocument.count({ where: { affiliateId: p.id } })).toBe(0);
     await expect(readFile(file)).rejects.toThrow();
   });

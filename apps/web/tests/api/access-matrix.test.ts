@@ -66,6 +66,10 @@ const OPEN_TO_DASHBOARD_ROLE: Record<string, string> = {
 const PUBLIC: Record<string, string> = {
   '/api/auth/x': 'Better Auth: sign-in, two-step, passkeys, password reset (its own limits)',
   '/api/auth/application': 'anyone: what the application form needs (limited per address)',
+  '/api/auth/browser-check':
+    'anyone: the sign-in page says the browser did not keep a sign-in (6.71; a line in the record, limited per address)',
+  '/api/auth/help':
+    'anyone: "Having trouble signing in?" to staff (6.71; the same reply for any address, limited per address)',
   '/api/auth/join': 'anyone: who invites the applicant (limited per address)',
   '/api/auth/logout': 'anyone: ends the caller’s own session',
   '/api/auth/me': 'signed in: who the caller is',

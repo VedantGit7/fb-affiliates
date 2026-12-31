@@ -12,8 +12,8 @@ import { denyOutOfScope } from '@/lib/access';
 import { logAuditAction } from '@/lib/audit';
 import { unitDepths } from '@/lib/brand-admin';
 import { planHeadline } from '@/lib/commission-rate';
-import { deletePartnerDocuments } from '@/lib/compliance';
 import { optionalCountry } from '@/lib/country-input';
+import { removePartnerFor } from '@/lib/partner-delete';
 import { partnerStats } from '@/lib/partner-stats';
 import {
   changePartnerStatus,
@@ -341,47 +341,27 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
   return NextResponse.json({ ok: true });
 }
 
-// Delete affiliate
+/**
+ * Deletes the partner (6.71): the same as POST /api/admin/affiliates/:id/delete, which the
+ * partner page uses. Takes { confirm: partner code, reason, subsTo? } and needs affiliates.delete.
+ */
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const denied = requirePermission(request, 'affiliates.manage');
+  const denied = requirePermission(request, 'affiliates.delete');
   if (denied) return denied;
-
-  try {
-    const params = await context.params;
-    const outside = await denyOutOfScope(request, params.id);
-    if (outside) return outside;
-    // Get affiliate to find userId
-    const affiliate = await prisma.affiliate.findUnique({
-      where: { id: params.id },
-      include: { user: true },
-    });
-
-    if (!affiliate) {
-      return NextResponse.json({ error: 'Affiliate not found' }, { status: 404 });
-    }
-
-    // Their compliance documents and stored files first (ONB-4)
-    await deletePartnerDocuments(affiliate.id);
-    // Delete user (will cascade delete affiliate due to Prisma schema)
-    await prisma.user.delete({
-      where: { id: affiliate.userId },
-    });
-
-    await logAuditAction({
-      request,
-      actorId: staffContext(request)?.userId ?? null,
-      action: 'partner.deleted',
-      objectType: 'affiliate',
-      objectId: params.id,
-      payload: { email: affiliate.user.email, referralCode: affiliate.referralCode },
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: 'Affiliate deleted successfully',
-    });
-  } catch (error) {
-    log.error('Delete affiliate error', error);
-    return NextResponse.json({ error: 'Failed to delete affiliate' }, { status: 500 });
-  }
+  const { id } = await context.params;
+  const outside = await denyOutOfScope(request, id);
+  if (outside) return outside;
+  const parsed = z
+    .object({
+      confirm: z.string().trim().max(64),
+      reason: z.string().trim().min(3, 'Write why (at least 3 characters)').max(300),
+      subsTo: z.string().trim().max(40).default('top'),
+    })
+    .safeParse(await request.json().catch(() => null));
+  if (!parsed.success)
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? 'Send { confirm: the partner code, reason, subsTo? }' },
+      { status: 400 },
+    );
+  return removePartnerFor(request, id, parsed.data);
 }

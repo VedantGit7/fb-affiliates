@@ -38,7 +38,7 @@
  * takes a per-connector advisory lock, so a run is never queued or executed twice.
  * (BullMQ is not needed: the commission engine runs inside event processing.)
  */
-import { type PrismaClient, pruneRateLimits } from '@fb/db';
+import { type PrismaClient, pruneRateLimits, pruneSignInEvents } from '@fb/db';
 import {
   closeDueCycles,
   documentsExpiringSoon,
@@ -518,10 +518,13 @@ export async function tick(prisma: PrismaClient, config: WorkerConfig, opts: Syn
   );
 
   // 11. Old rate-limit counters, in the first tick of each hour, and the public API's usage log
-  // after 90 days, once a day
+  // after 90 days and old sign-in record lines (6.71), once a day
   const pruned = await job('cleanup', config.pruneRateLimits, 0, async () => {
     if (at.getUTCMinutes() !== 0) return 0;
-    if (at.getUTCHours() === 3) await pruneApiUsage(prisma, at);
+    if (at.getUTCHours() === 3) {
+      await pruneApiUsage(prisma, at);
+      await pruneSignInEvents(prisma, at);
+    }
     return pruneRateLimits(prisma, at);
   });
 

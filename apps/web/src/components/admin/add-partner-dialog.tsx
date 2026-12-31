@@ -79,6 +79,7 @@ export function AddPartnerDialog({
   master: presetMaster = null,
   canAssignPlan = false,
   onAdded,
+  person: presetPerson = null,
 }: {
   /** A partner on their own, or a sub-affiliate under a master */
   mode: 'partner' | 'sub';
@@ -89,6 +90,8 @@ export function AddPartnerDialog({
   /** The staff member may assign plans (plans.manage): shows the plan fields */
   canAssignPlan?: boolean;
   onAdded?: () => void;
+  /** The name and email to start with (inviting someone again after deleting them, 6.71) */
+  person?: { name: string; email: string } | null;
 }) {
   const sub = mode === 'sub';
   const f = sub ? 'ns' : 'np';
@@ -121,6 +124,8 @@ export function AddPartnerDialog({
   // The preset as it is when the dialog opens (a new object on every render of the parent is fine)
   const preset = useRef(presetMaster);
   preset.current = presetMaster;
+  const presetWho = useRef(presetPerson);
+  presetWho.current = presetPerson;
 
   function clearPerson() {
     setName('');
@@ -145,6 +150,10 @@ export function AddPartnerDialog({
     setPlanId(null);
     setPlanFrom(today());
     setMaster(preset.current);
+    if (presetWho.current) {
+      setName(presetWho.current.name);
+      setEmail(presetWho.current.email);
+    }
   }, [open]);
 
   // What the lists offer, and the programme's phone code, once

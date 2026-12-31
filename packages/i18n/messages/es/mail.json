@@ -265,5 +265,9 @@
   "Ask for another code": "Pedir otro código",
   "You have a new promo code: {code}": "Tienes un nuevo código promocional: {code}",
   "{master} made the promo code {code} for you. Traders who use it are credited to you.": "{master} creó el código promocional {code} para ti. Los traders que lo usen se te acreditan a ti.",
-  "{code}: {discount} off": "{code}: {discount} de descuento"
+  "{code}: {discount} off": "{code}: {discount} de descuento",
+  "Choose a new password for Funded Beyond Partners": "Elige una contraseña nueva para Funded Beyond Partners",
+  "Our team sent you this link so you can choose a new password and sign in again. The link works for {hours, plural, one {# hour} other {# hours}}, and only the newest link works.": "Nuestro equipo te envió este enlace para que elijas una contraseña nueva y vuelvas a iniciar sesión. El enlace funciona durante {hours, plural, one {# hora} other {# horas}} y solo funciona el enlace más reciente.",
+  "Then sign in with the email address this message was sent to, typed exactly as it is here.": "Después inicia sesión con el correo electrónico al que se envió este mensaje, escrito exactamente igual que aquí.",
+  "If you did not ask for this, you can ignore this email: your password stays as it is.": "Si no lo pediste, puedes ignorar este correo: tu contraseña no cambia."
 }

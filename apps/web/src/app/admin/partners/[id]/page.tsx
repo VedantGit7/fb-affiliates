@@ -23,6 +23,7 @@ import { AccessCard } from '@/components/admin/access-card';
 import { ApiTab } from '@/components/admin/api-tab';
 import { ChangePlanDialog } from '@/components/admin/change-plan-dialog';
 import { ComplianceTab } from '@/components/admin/compliance-tab';
+import { DeletePartnerCard, INVITE_AGAIN_KEY } from '@/components/admin/delete-partner';
 import { InvitationBanner } from '@/components/admin/invitation-banner';
 import { NotesTab } from '@/components/admin/notes-tab';
 import { PartnerCompetitionsCard } from '@/components/admin/partner-competitions-card';
@@ -35,6 +36,7 @@ import {
 } from '@/components/admin/partner-status';
 import { PrivacyCard } from '@/components/admin/privacy-card';
 import { RiskTab } from '@/components/admin/risk-tab';
+import { SignInCheckCard } from '@/components/admin/sign-in-check-card';
 import { SubAffiliatesTab } from '@/components/admin/sub-affiliates-tab';
 import { ComplianceBadge } from '@/components/compliance-badge';
 import { CountrySelect } from '@/components/country-select';
@@ -466,7 +468,10 @@ function PartnerDetail() {
           <ApiTab id={id} active={tab === 'api'} />
         </TabsContent>
         <TabsContent value="access">
-          <AccessCard id={id} active={tab === 'access'} partnerActive={partner.status === 'ACTIVE'} />
+          <div className="space-y-4">
+            <SignInCheckCard id={id} active={tab === 'access'} />
+            <AccessCard id={id} active={tab === 'access'} partnerActive={partner.status === 'ACTIVE'} />
+          </div>
         </TabsContent>
         <TabsContent value="summary">
           <SummaryTab detail={detail} />
@@ -476,6 +481,21 @@ function PartnerDetail() {
             <DetailsTab detail={detail} canEdit={can('affiliates.manage')} onSaved={load} />
             {can('privacy.manage') && (
               <PrivacyCard kind="partner" id={id} confirmWord={detail.partner.referralCode} onErased={load} />
+            )}
+            {can('affiliates.delete') && (
+              <DeletePartnerCard
+                id={id}
+                onDeleted={(d) => {
+                  // The person, for "Invite again" on the Partners page (kept out of the address)
+                  sessionStorage.setItem(INVITE_AGAIN_KEY, JSON.stringify({ name: d.name, email: d.email }));
+                  toast.success(
+                    d.mode === 'delete'
+                      ? `${d.name} is deleted. You can invite ${d.email} again.`
+                      : `${d.name} is closed and erased. You can invite ${d.email} again.`,
+                  );
+                  router.push('/admin/partners?again=1');
+                }}
+              />
             )}
           </div>
         </TabsContent>

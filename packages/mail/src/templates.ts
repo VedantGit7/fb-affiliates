@@ -354,6 +354,28 @@ export const TEMPLATES: readonly TemplateDef[] = [
     }),
   }),
   def({
+    key: 'password_link_by_staff',
+    label: 'New password link sent by staff',
+    description:
+      'Sent when staff use “Send a new password link” on a partner’s sign-in check (6.71), for someone who has a password but cannot get in. {hours}: how long the link works, the same setting as invitations (Partners → Invited).',
+    audience: 'partner',
+    category: 'security',
+    sample: { url: 'https://partners.example/reset-password?token=sample&invite=staff_reset', hours: 72 },
+    render: (d, { tr }) => ({
+      subject: tr('Choose a new password for Funded Beyond Partners'),
+      heading: tr('Choose a new password'),
+      paragraphs: [
+        tr(
+          'Our team sent you this link so you can choose a new password and sign in again. The link works for {hours, plural, one {# hour} other {# hours}}, and only the newest link works.',
+          { hours: Math.max(1, Math.trunc(Number(d.hours)) || 1) },
+        ),
+        tr('Then sign in with the email address this message was sent to, typed exactly as it is here.'),
+      ],
+      action: { label: tr('Choose a new password'), url: str(d.url) },
+      note: tr('If you did not ask for this, you can ignore this email: your password stays as it is.'),
+    }),
+  }),
+  def({
     key: 'partner_invite_reminder',
     label: 'Partner invitation reminder',
     description:

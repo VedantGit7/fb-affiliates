@@ -7,6 +7,7 @@ import type React from 'react';
 import { Suspense, useState } from 'react';
 import { AuthShell } from '@/components/auth/auth-shell';
 import { CodeInput } from '@/components/auth/code-input';
+import { SignInHelp } from '@/components/auth/sign-in-help';
 import { useT } from '@/components/i18n';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -39,15 +40,42 @@ function LoginForm() {
   // Staff away from the approved addresses (ROL-6) are sent here
   const [error, setError] = useState(params.get('refused') === 'address' ? STAFF_ACCESS_MESSAGE : '');
   const [message, setMessage] = useState('');
+  // The reference of the last error (6.71), shown under it, so staff can find what happened
+  const [ref, setRef] = useState('');
+  // Wrong passwords in a row: after two, the page offers a new password or an email code
+  const [wrongTries, setWrongTries] = useState(0);
+  // Signed in, but the browser did not keep it (often an email or chat app's own browser)
+  const [notKept, setNotKept] = useState(false);
 
   const reset = () => {
     setError('');
     setMessage('');
+    setRef('');
   };
+
+  /** Shows a sign-in error with its reference */
+  function fail(err: { message?: string; ref?: unknown } | null | undefined, fallback: string) {
+    setRef(typeof err?.ref === 'string' ? err.ref : '');
+    const said = err?.message;
+    setError((said && tr(said)) || fallback);
+  }
 
   async function finish() {
     const res = await fetch('/api/auth/me', { credentials: 'include' });
     const me = res.ok ? await res.json() : null;
+    if (!me?.user) {
+      // The sign-in worked on the server, but this browser did not keep it
+      setNotKept(true);
+      const check = await fetch('/api/auth/browser-check', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email }),
+      }).catch(() => null);
+      const body = check?.ok ? await check.json().catch(() => ({})) : {};
+      setRef(typeof body.ref === 'string' ? body.ref : '');
+      return;
+    }
+    setWrongTries(0);
     // The language picked on this page goes with the account, for the portal, emails and the bot
     const picked = rememberedLanguage();
     if (me?.user?.role === 'AFFILIATE' && picked && picked !== me.user.locale) await saveLanguage(picked);
@@ -60,8 +88,7 @@ function LoginForm() {
     setLoading(true);
     const r = await authClient.signIn.passkey();
     setLoading(false);
-    if (r?.error)
-      return setError(tr(r.error.message) || tr('Sign-in with a passkey did not work. Try your password.'));
+    if (r?.error) return fail(r.error, tr('Sign-in with a passkey did not work. Try your password.'));
     await finish();
   }
 
@@ -71,7 +98,10 @@ function LoginForm() {
     setLoading(true);
     const { data, error: err } = await authClient.signIn.email({ email, password });
     setLoading(false);
-    if (err) return setError(tr(err.message) || tr('Invalid email or password'));
+    if (err) {
+      if (err.status === 401) setWrongTries((n) => n + 1);
+      return fail(err, tr('Invalid email or password'));
+    }
     if (data && 'twoFactorRedirect' in data && data.twoFactorRedirect) {
       setCode('');
       return setStep('two-factor');
@@ -84,7 +114,7 @@ function LoginForm() {
     setLoading(true);
     const { error: err } = await authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' });
     setLoading(false);
-    if (err) return setError(tr(err.message) || tr('Could not send a code. Please try again.'));
+    if (err) return fail(err, tr('Could not send a code. Please try again.'));
     setCode('');
     setStep('email-code');
     setMessage(tr('If an account exists for this email, a 6-digit code is on its way.'));
@@ -96,7 +126,7 @@ function LoginForm() {
     setLoading(true);
     const { error: err } = await authClient.signIn.emailOtp({ email, otp: code });
     setLoading(false);
-    if (err) return setError(tr(err.message) || tr('Invalid or expired code'));
+    if (err) return fail(err, tr('Invalid or expired code'));
     await finish();
   }
 
@@ -108,15 +138,53 @@ function LoginForm() {
       ? await authClient.twoFactor.verifyBackupCode({ code: backupCode.trim(), trustDevice })
       : await authClient.twoFactor.verifyTotp({ code, trustDevice });
     setLoading(false);
-    if (err) return setError(tr(err.message) || tr('Invalid code'));
+    if (err) return fail(err, tr('Invalid code'));
     await finish();
   }
 
   const errorBox = error && (
     <Alert variant="destructive" role="alert">
-      <AlertDescription>{error}</AlertDescription>
+      <AlertDescription>
+        {error}
+        {ref && <span className="mt-1 block font-mono text-xs opacity-80">{tr('Ref {ref}', { ref })}</span>}
+      </AlertDescription>
     </Alert>
   );
+
+  if (notKept)
+    return (
+      <Card className="border-0 shadow-xl shadow-black/5">
+        <CardHeader className="pb-4 text-center">
+          <CardTitle className="text-xl">{tr('Open this page in your browser')}</CardTitle>
+          <CardDescription>
+            {tr(
+              'Your password is right, but this browser did not keep you signed in. This often happens inside an email or chat app.',
+            )}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>{tr('Copy the address of this page.')}</li>
+            <li>{tr('Open Chrome or Safari and paste it there.')}</li>
+            <li>{tr('Make sure cookies are allowed for this site, then sign in again.')}</li>
+          </ol>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => void navigator.clipboard?.writeText(window.location.href)}
+          >
+            {tr('Copy the address')}
+          </Button>
+          <Button type="button" variant="ghost" className="w-full" onClick={() => setNotKept(false)}>
+            {tr('Try again here')}
+          </Button>
+          {ref && (
+            <p className="text-center font-mono text-xs text-muted-foreground">{tr('Ref {ref}', { ref })}</p>
+          )}
+        </CardContent>
+      </Card>
+    );
   const messageBox = message && (
     <Alert>
       <AlertDescription>{message}</AlertDescription>
@@ -245,6 +313,31 @@ function LoginForm() {
           </TabsList>
         </Tabs>
         {errorBox}
+        {method === 'password' && wrongTries >= 2 && (
+          <Alert role="status">
+            <AlertDescription className="space-y-2">
+              <span className="block">
+                {tr('Not sure of your password? Choose a new one, or sign in with a code we email you.')}
+              </span>
+              <span className="flex flex-wrap gap-2">
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/forgot-password">{tr('Choose a new password')}</Link>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setMethod('code');
+                    reset();
+                  }}
+                >
+                  {tr('Email me a code')}
+                </Button>
+              </span>
+            </AlertDescription>
+          </Alert>
+        )}
         <form
           onSubmit={
             method === 'password'
@@ -310,6 +403,9 @@ function LoginForm() {
         <Button type="button" variant="outline" className="w-full" onClick={onPasskey} disabled={loading}>
           <Fingerprint className="mr-2 h-4 w-4" /> {tr('Use a passkey')}
         </Button>
+        <div className="pt-2">
+          <SignInHelp email={email} lastRef={ref || undefined} />
+        </div>
       </CardContent>
     </Card>
   );

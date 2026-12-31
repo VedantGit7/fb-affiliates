@@ -28,6 +28,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AddPartnerDialog } from '@/components/admin/add-partner-dialog';
+import { type Deleted, DeletePartnerDialog, INVITE_AGAIN_KEY } from '@/components/admin/delete-partner';
 import { InvitationSettings } from '@/components/admin/invitation-settings';
 import { MasterSplitsRow } from '@/components/admin/master-splits';
 import {
@@ -243,6 +244,31 @@ function PartnersGrid() {
     groups: { id: string; name: string }[];
   } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  // Inviting someone again after deleting them (6.71): Add partner starts with their name and email
+  const [inviteAgain, setInviteAgain] = useState<{ name: string; email: string } | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  function offerInviteAgain(d: Pick<Deleted, 'name' | 'email'>) {
+    setInviteAgain({ name: d.name, email: d.email });
+    setCreateOpen(true);
+  }
+  // Coming from a partner page's Danger zone: Add partner opens with the person who was deleted
+  useEffect(() => {
+    if (params.get('again') !== '1') return;
+    const saved = sessionStorage.getItem(INVITE_AGAIN_KEY);
+    sessionStorage.removeItem(INVITE_AGAIN_KEY);
+    if (saved) {
+      try {
+        offerInviteAgain(JSON.parse(saved));
+      } catch {
+        // Nothing to start with
+      }
+    }
+    const q = new URLSearchParams(params.toString());
+    q.delete('again');
+    router.replace(`${pathname}${q.size ? `?${q}` : ''}`);
+    // Only when the page opens with ?again=1
+    // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per arrival
+  }, [params.get('again')]);
   const [subOpen, setSubOpen] = useState(false);
   const [tagDialog, setTagDialog] = useState<'addTag' | 'removeTag' | null>(null);
   const listTags = useList('partnerTags');
@@ -1204,6 +1230,7 @@ function PartnersGrid() {
                             busy={busy}
                             onSend={() => resend([r.id])}
                             who={r.name}
+                            onCancel={can('affiliates.delete') ? () => setCancelling(r.id) : undefined}
                           />
                         </TableCell>
                       )}
@@ -1471,10 +1498,32 @@ function PartnersGrid() {
       <AddPartnerDialog
         mode="partner"
         open={createOpen}
-        onOpenChange={setCreateOpen}
+        onOpenChange={(o) => {
+          setCreateOpen(o);
+          if (!o) setInviteAgain(null);
+        }}
         canAssignPlan={can('plans.manage')}
         onAdded={() => void load()}
+        person={inviteAgain}
       />
+      {cancelling && (
+        <DeletePartnerDialog
+          id={cancelling}
+          invitation
+          open
+          onOpenChange={(o) => {
+            if (!o) setCancelling(null);
+          }}
+          onDeleted={(d: Deleted) => {
+            setCancelling(null);
+            void load();
+            toast.success(`Invitation cancelled. ${d.email} can be invited again.`, {
+              action: { label: 'Invite again', onClick: () => offerInviteAgain(d) },
+              duration: 15000,
+            });
+          }}
+        />
+      )}
       <AddPartnerDialog
         mode="sub"
         open={subOpen}
@@ -1501,12 +1550,15 @@ function InvitationCell({
   busy,
   onSend,
   who,
+  onCancel,
 }: {
   link: { sentAt: string; expiresAt: string } | null;
   canSend: boolean;
   busy: boolean;
   onSend: () => void;
   who: string;
+  /** Cancels the invitation (deletes the partner, who never got in), so it can go again (6.71) */
+  onCancel?: () => void;
 }) {
   const expired = !link || new Date(link.expiresAt) <= new Date();
   return (
@@ -1532,6 +1584,17 @@ function InvitationCell({
           onClick={onSend}
         >
           Send again
+        </Button>
+      )}
+      {onCancel && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ml-1 text-destructive"
+          aria-label={`Cancel the invitation of ${who}`}
+          onClick={onCancel}
+        >
+          Cancel
         </Button>
       )}
     </div>

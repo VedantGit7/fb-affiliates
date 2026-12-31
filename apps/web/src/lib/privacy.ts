@@ -20,6 +20,7 @@ import { logger } from '@fb/telemetry/log';
 import { forgetCrmContact } from './apps';
 import { ledgerBalanceCents } from './ledger';
 import { prisma } from './prisma';
+import { emailHash } from './sign-in-record';
 
 const log = logger('privacy');
 
@@ -57,6 +58,20 @@ export async function exportPartnerData(affiliateId: string) {
     },
   });
   if (!a) return null;
+  // Their sign-in record (6.71): what each step did, the site and device; never a password
+  const signInRecord = await prisma.signInEvent.findMany({
+    where: { userId: a.userId },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      createdAt: true,
+      step: true,
+      outcome: true,
+      site: true,
+      device: true,
+      ipPrefix: true,
+      ref: true,
+    },
+  });
   const [payoutAccounts, sessions, emails, commissions, payments, actions, aiQuestions, content, tours] =
     await Promise.all([
       prisma.affiliatePayoutAccount.findMany({
@@ -136,6 +151,7 @@ export async function exportPartnerData(affiliateId: string) {
     profile,
     payoutMethods: payoutAccounts.map(({ method, ...p }) => ({ ...p, method: method.methodKey })),
     signIns: sessions,
+    signInRecord,
     emails,
     commissions,
     payments,
@@ -201,6 +217,13 @@ export async function erasePartner(affiliateId: string): Promise<EraseResult> {
     await tx.telegramLink.deleteMany({ where: { userId: a.userId } });
     await tx.telegramLinkCode.deleteMany({ where: { userId: a.userId } });
     await tx.verification.deleteMany({ where: { identifier: { contains: a.user.email } } });
+    // Password links, and the sign-in record with tries made with their address (6.71)
+    await tx.verification.deleteMany({
+      where: { value: a.userId, identifier: { startsWith: 'reset-password:' } },
+    });
+    await tx.signInEvent.deleteMany({
+      where: { OR: [{ userId: a.userId }, { emailHash: emailHash(a.user.email) }] },
+    });
     await tx.affiliate.update({
       where: { id: affiliateId },
       data: {

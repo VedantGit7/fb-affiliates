@@ -44,6 +44,9 @@ export const LIMITS = {
   alertTest: { max: 10, windowSeconds: 600 },
   /** Training the learned fraud score, per brand */
   learnedTrain: { max: 10, windowSeconds: 3600 },
+  // Asking for help from the sign-in page, and the browser check after signing in (6.71)
+  signInHelp: { max: 5, windowSeconds: 3600 },
+  browserCheck: { max: 20, windowSeconds: 600 },
 } satisfies Record<string, RateLimitRule>;
 
 function tooMany(retryAfter: number, message: string) {

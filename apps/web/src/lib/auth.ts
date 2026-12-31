@@ -32,6 +32,7 @@ import { inviteLinkHours, stretchInviteLink } from '@/lib/invite-link';
 import { hashPassword, verifyPassword } from '@/lib/password';
 import { prisma } from '@/lib/prisma';
 import { sessionCookies } from '@/lib/session-cookies';
+import { linkKey, recordSignIn } from '@/lib/sign-in-record';
 import { logStaffRefused, STAFF_ACCESS_CODE, STAFF_ACCESS_MESSAGE, staffMayUse } from '@/lib/staff-access';
 
 export const APP_NAME = 'Funded Beyond Partners';
@@ -48,11 +49,19 @@ export { PARTNER_INVITE_REDIRECT } from '@fb/shared/partners';
 export const TEAM_INVITE_REDIRECT = '/reset-password?invite=team';
 /** Where an advertiser login made by staff lands to choose its password (NET-1). */
 export const ADVERTISER_INVITE_REDIRECT = '/reset-password?invite=advertiser';
+/** A new password link staff sent from the sign-in check (6.71); it works as long as an invitation */
+export const STAFF_RESET_REDIRECT = '/reset-password?invite=staff_reset';
 
 /** Which email a password link goes out as, from the page it lands on. */
 function passwordEmailKind(
   url: string,
-): 'staff_invite' | 'partner_invite' | 'team_invite' | 'advertiser_invite' | 'password_reset' {
+):
+  | 'staff_invite'
+  | 'partner_invite'
+  | 'team_invite'
+  | 'advertiser_invite'
+  | 'password_link_by_staff'
+  | 'password_reset' {
   const callback = new URL(url).searchParams.get('callbackURL') ?? '';
   const invite = new URL(callback, 'http://x').searchParams.get('invite');
   return invite === '1'
@@ -63,7 +72,9 @@ function passwordEmailKind(
         ? 'team_invite'
         : invite === 'advertiser'
           ? 'advertiser_invite'
-          : 'password_reset';
+          : invite === 'staff_reset'
+            ? 'password_link_by_staff'
+            : 'password_reset';
 }
 
 /** The advertiser a login was made for, for the invite email. */
@@ -175,7 +186,7 @@ export const auth = betterAuth({
       hash: hashPassword,
       verify: ({ hash, password }) => verifyPassword(password, hash),
     },
-    sendResetPassword: async ({ user, url, token }) => {
+    sendResetPassword: async ({ user, url, token }, request) => {
       const kind = passwordEmailKind(url);
       // An invitation (a partner, staff, a partner's team member or an advertiser's login) works as
       // long as staff chose (lib/invite-link), not a reset link's hour (6.69)
@@ -183,7 +194,8 @@ export const auth = betterAuth({
         kind === 'partner_invite' ||
         kind === 'staff_invite' ||
         kind === 'team_invite' ||
-        kind === 'advertiser_invite';
+        kind === 'advertiser_invite' ||
+        kind === 'password_link_by_staff';
       const hours = stretched ? await inviteLinkHours() : 1;
       if (stretched) await stretchInviteLink(token, hours);
       // The first-admin command (scripts/create-admin.ts --print-link) shows the link on the
@@ -205,6 +217,20 @@ ${url}
               : stretched
                 ? { url, hours }
                 : { url },
+      });
+      // The sign-in record (6.71): which link went, so a later "this link does not work" can say
+      // why (a newer one was sent, it ran out, it was used)
+      await recordSignIn({
+        step: 'link_sent',
+        outcome: 'link_sent',
+        userId: user.id,
+        linkedBy: 'link',
+        headers: request?.headers ?? null,
+        detail: {
+          link: linkKey(token),
+          kind,
+          expiresAt: new Date(Date.now() + hours * 3_600_000).toISOString(),
+        },
       });
     },
   },

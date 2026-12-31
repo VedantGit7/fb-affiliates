@@ -31,6 +31,7 @@ export {
   hitRateLimit,
   peekRateLimit,
   pruneRateLimits,
+  pruneSignInEvents,
   type RateLimitResult,
   type RateLimitRule,
 } from './rate-limit';

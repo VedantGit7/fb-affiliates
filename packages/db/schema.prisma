@@ -61,6 +61,8 @@ model User {
   emailMessages          EmailMessage[]
   commissions            Commission[]
   sessions               Session[]
+  // Every step of signing in (6.71)
+  signInEvents           SignInEvent[]
   accounts               Account[]
   twoFactors             TwoFactor[]
   brand                  Brand                    @relation(fields: [brandId], references: [id], onDelete: Restrict)
@@ -183,6 +185,40 @@ model Account {
   @@unique([providerId, accountId])
   @@index([userId])
   @@map("accounts")
+}
+
+// Every step of signing in (6.71): what was tried, on which site, and why it worked or not, so staff
+// can tell why someone cannot get in. Never a password. An address that matches no account is kept
+// only hashed and partly shown. Removed after the brand's signInKeepDays.
+model SignInEvent {
+  id         String   @id @default(cuid())
+  // The account it was about, when known; linkedBy says how: email, close_match, link, two_step,
+  // session or help
+  userId     String?  @map("user_id")
+  linkedBy   String?  @map("linked_by") @db.VarChar(20)
+  // password, email_code, code_request, two_step, passkey, password_link, link_sent,
+  // reset_request, browser_check, help_request
+  step       String   @db.VarChar(30)
+  // ok, or why not (lib/sign-in-record OUTCOMES)
+  outcome    String   @db.VarChar(40)
+  emailHash  String?  @map("email_hash") @db.VarChar(64)
+  emailShown String?  @map("email_shown") @db.VarChar(160)
+  // The address the page was opened on, e.g. affiliates.fundedbeyond.com
+  site       String?  @db.VarChar(160)
+  ipPrefix   String?  @map("ip_prefix") @db.VarChar(64)
+  device     String?  @db.VarChar(160)
+  // The short reference shown with an error, so staff can find this line
+  ref        String   @db.VarChar(12)
+  detail     Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([emailHash, createdAt])
+  @@index([ref])
+  @@index([ipPrefix, createdAt])
+  @@index([createdAt])
+  @@map("sign_in_events")
 }
 
 model Verification {
@@ -1223,6 +1259,10 @@ model Brand {
   // A reminder to a partner who has not chosen a password, this many hours before the invitation
   // link stops working (0: no reminder). Short links get it halfway through instead.
   inviteReminderHours    Int              @default(24) @map("invite_reminder_hours")
+  // Sign-in records (6.71): days they are kept (7–365), and how many failed tries in 30 minutes
+  // tell staff that someone cannot get in (0: never)
+  signInKeepDays         Int              @default(90) @map("sign_in_keep_days")
+  signInAlertFailures    Int              @default(5) @map("sign_in_alert_failures")
   // Staff menu pages the owner hid (their addresses, e.g. "/admin/loyalty"); they still open by
   // link and through the menu search
   hiddenMenuPages        String[]         @default([]) @map("hidden_menu_pages")

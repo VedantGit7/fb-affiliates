@@ -22,6 +22,8 @@ export const INSTALLATION = new Set<string>([
   'Verification',
   'Passkey',
   'TwoFactor',
+  // The sign-in record (6.71): like sessions, about a sign-in, which every brand shares
+  'SignInEvent',
   'Brand',
   'RateLimitEntry',
   'FxRate',

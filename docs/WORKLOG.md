@@ -5,6 +5,26 @@ The current state of the project is in [`PROJECT.md`](PROJECT.md).
 
 ---
 
+## 2026-12-31: Why someone cannot sign in, Troubleshoot, deleting partners (6.71), built and tested locally
+
+Not yet on staging or production. Raised after an invited partner chose a password and later could not sign in, and nobody could tell why.
+
+- **A sign-in record:** every sign-in step with a plain reason, the site, the device and browser, a shortened address and a *Ref*. Never the password. An unknown address is kept hashed and partly hidden, and tied to the account it most likely meant (a typo, Gmail dots). Kept 90 days (a setting), in the data export, removed by the erase. Migration `0065_sign_in_events`.
+- **Why can't they sign in?** on the partner's Access tab: a verdict, the facts, the record, and one-click fixes (send the invitation or a new password link, a message to copy, correct the email, turn off two-step sign-in), each audited.
+- **Troubleshoot** page: search by email, name, partner code, *Ref*, promo code or sale ID; known problems with what to do; record settings.
+- **For partners:** a *Ref* on every error; a hint after two wrong passwords; separate pages for a used, replaced or ended link; *Open this page in your browser* when the browser does not keep the sign-in; *Having trouble signing in?* reaches staff with the diagnosis. Staff are alerted after 5 failed tries in 30 minutes (a setting). English and Spanish.
+- **Delete partner** (*Danger zone*, permission *Delete partners*): removed for good when nothing is attached, then *Invite again*; closed and erased when they have history; refused while money is owed, a payment is in progress, they are in another brand, or partners sit under them in the binary tree. *Cancel* on the Invited tab.
+- **Checked:**
+  - Tests: unit (web 1008, shared 479, mail 52, i18n 15), the web API suite with the new `sign-in-trouble.test.ts` (her case step by step), the new e2e spec and the sign-in, staying-signed-in, partners, add-sub, languages, menu and system specs (19).
+  - Hands-on at 800px and phone width, with her case staged: an old link, a password chosen, a typo address, two wrong passwords from Instagram's browser on an iPhone. The Access tab says *Wrong password 2 times*, names the device and the other address, and offers *Send a new password link*.
+- **Fixed along the way:**
+  - A help request hid the real reason in the verdict.
+  - Times mixed local and UTC; now UTC throughout.
+  - Step names read like successes on a failure (*Signed in with password*); now *Sign-in with password: Wrong password*.
+  - The browser check could add lines to anyone's record; it now needs a sign-in that worked from the same connection in the last 5 minutes.
+  - The two new public routes are on the reviewed list (SECURITY.md).
+- **Open (6.71):** 5.149–5.153 (the record starts now; no unblock button; correct email for partners only; how unknown addresses show; the binary tree blocks removing for good).
+
 ## 2026-12-31: Promo code system (6.70), built and tested locally
 
 Not yet on staging or production.

@@ -134,6 +134,8 @@ const PROGRAMME_SETTINGS = new Set(
     'team/roles',
     'team/roles/[key]',
     'telegram-bot',
+    // How long the sign-in record is kept and when staff are told (6.71)
+    'troubleshoot/settings',
   ].map((r) => `api/admin/${r}/route.ts`),
 );
 

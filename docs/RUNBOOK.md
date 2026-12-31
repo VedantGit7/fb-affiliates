@@ -875,6 +875,29 @@ decide. A code that is paused, ended or used up no longer credits its partner; t
 so (*promo code X not counted: …*), and the sale goes to the link or referral code instead. Migration
 `0064_coupon_requests` adds a table and columns with defaults, so the previous commit runs with it.
 
+**Why someone cannot sign in (6.71):** open the partner, *Access* tab, *Why can't they sign in?*. The
+box at the top says what went wrong and what to do; under it are the facts (password chosen, last
+sign-in, newest link, last sign-in email, failed tries) and every sign-in step they took, each with a
+*Ref*. When a partner sends a *Ref* from an error, or only an email or a name, type it on
+*Troubleshoot* (back office menu, after System health). The usual fixes are one click: *Send a new
+password link* (also when they already have a password), *Correct their email address*, *Turn off
+two-step sign-in*, or *Message to send them* to copy into a chat. *Too many tries* clears itself
+within a minute. A partner who uses Instagram's or Facebook's browser may not stay signed in; the
+page tells them to open it in their browser. Partners who use *Having trouble signing in?* reach staff
+with `affiliates.view` as a bell notice (*Partners who cannot sign in*), as do 5 failed tries in 30
+minutes (Troubleshoot → *Sign-in record*; 0 turns the alert off; the record is kept 90 days by
+default). Troubleshoot also explains a promo code's state and why a sale went to a partner.
+
+**Deleting a partner (6.71):** only staff with *Delete partners* (super admin by default). On the
+partner's *Details* tab, *Danger zone* → *Delete partner* shows what happens first: removed for good
+(nothing attached; *Invite again* opens Add partner filled in) or closed and erased (they have
+history). It is refused while money is owed, a payment is in progress, they are a partner in another
+brand, or (removing for good) partners sit under them in the binary tree. Choose where their
+sub-affiliates go, give a reason and type their partner code. For an invitation not yet accepted,
+*Cancel* on Partners → *Invited* does the same. The audit log keeps the code, the way and the reason.
+Migration `0065_sign_in_events` adds a table and two columns with defaults, so the previous commit
+runs with it.
+
 **How to undo it**
 
 - **A release:** set `IMAGE_TAG` back to the previous commit and Redeploy. Migrations only go
